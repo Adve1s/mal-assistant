@@ -108,6 +108,18 @@ func TestPanicDuringResponse(t *testing.T) {
 	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
 }
 
+func TestServerSettings(t *testing.T) {
+	server := New(slog.New(slog.DiscardHandler), fstest.MapFS{})
+
+	if server.ReadTimeout <= 0 {
+		t.Error("no ReadTimeout: an unfinished request body would block shutdown")
+	}
+	// A nil ErrorLog means the standard logger, which would print client addresses.
+	if server.ErrorLog == nil || server.ErrorLog.Writer() != io.Discard {
+		t.Error("net/http's own messages are not discarded")
+	}
+}
+
 func TestEmbeddedWebsite(t *testing.T) {
 	handler := New(slog.New(slog.DiscardHandler), website.Files()).Handler
 	res := httptest.NewRecorder()

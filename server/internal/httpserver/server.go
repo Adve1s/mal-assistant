@@ -17,12 +17,15 @@ func New(logger *slog.Logger, website fs.FS) *http.Server {
 	mux.Handle("GET /", http.FileServerFS(website))
 
 	return &http.Server{
-		Handler:           logRequests(logger, mux),
-		ReadHeaderTimeout: 5 * time.Second,
+		Handler: logRequests(logger, mux),
+		// Covers headers and body. Without it, a client that never finishes its body
+		// holds the connection open and blocks shutdown. Handlers may run for longer.
+		ReadTimeout: 5 * time.Second,
 		// Longer than the 2 minutes Caddy keeps idle connections, so that Caddy
-		// never sends a request on a connection this side is closing.
+		// rarely reuses a connection this side is closing.
 		IdleTimeout: 3 * time.Minute,
-		// net/http writes client addresses into its own messages.
+		// net/http writes client addresses into some of its own messages. Discarding
+		// them all also hides others, such as failures to accept connections.
 		ErrorLog: log.New(io.Discard, "", 0),
 	}
 }

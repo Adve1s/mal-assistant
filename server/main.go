@@ -23,18 +23,18 @@ const shutdownTimeout = 8 * time.Second
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
-	// Docker stops containers with SIGTERM; Ctrl+C sends SIGINT.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	if err := run(ctx, log); err != nil {
+	if err := run(log); err != nil {
 		log.Error("server failed", "error", err)
 		os.Exit(1)
 	}
 }
 
-// run serves until ctx is cancelled, then lets open requests finish.
-func run(ctx context.Context, log *slog.Logger) error {
+// run serves until the process is told to stop, then lets open requests finish.
+func run(log *slog.Logger) error {
+	// Docker stops containers with SIGTERM; Ctrl+C sends SIGINT.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	cfg, err := loadConfig(os.Getenv)
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
@@ -56,6 +56,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	case <-ctx.Done():
 	}
 
+	stop() // From here on, a second Ctrl+C kills the process at once.
 	log.Info("shutting down")
 	// ctx is already cancelled, so the deadline needs a fresh context.
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
