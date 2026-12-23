@@ -105,6 +105,9 @@ func (s *Service) step(ctx context.Context) time.Duration {
 			return 0
 		}
 		wait := backoff(firstRefreshRetry, maxRefreshRetry, s.refreshFailures)
+		if unavailable, ok := errors.AsType[*mal.UnavailableError](err); ok {
+			wait = max(wait, unavailable.RetryAfter)
+		}
 		s.refreshFailures++
 		s.nextRefresh = time.Now().Add(wait)
 		s.log.Warn("catalogue refresh failed", "error", err, "next_try_seconds", wait.Seconds())
@@ -171,6 +174,9 @@ func (s *Service) fetchRelations(ctx context.Context) (found bool, err error) {
 	}
 	if ctx.Err() != nil {
 		return true, err
+	}
+	if unavailable, ok := errors.AsType[*mal.UnavailableError](err); ok && unavailable.NotSent {
+		return true, err // Says nothing about this anime.
 	}
 	// Go on with others, so that one odd anime can't hold up the rest.
 	if err := s.store.relationsFailed(ctx, time.Now(), animeID); err != nil {

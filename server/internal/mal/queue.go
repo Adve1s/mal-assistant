@@ -127,7 +127,7 @@ func (q *queue) take(lastStart, lastBackground time.Time) (*job, time.Duration) 
 }
 
 // pause fails every waiting job and refuses new ones until resume is called.
-func (q *queue) pause(resumeAt time.Time) error {
+func (q *queue) pause(resumeAt time.Time) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
@@ -139,7 +139,6 @@ func (q *queue) pause(resumeAt time.Time) error {
 		}
 		q.waiting[p] = nil
 	}
-	return err
 }
 
 func (q *queue) resume() {
@@ -150,5 +149,5 @@ func (q *queue) resume() {
 
 // pausedError needs q.mu to be held.
 func (q *queue) pausedError() error {
-	return &UnavailableError{RetryAfter: max(time.Until(q.resumeAt), 0) + resumeMargin}
+	return &UnavailableError{RetryAfter: max(time.Until(q.resumeAt), 0) + resumeMargin, NotSent: true}
 }

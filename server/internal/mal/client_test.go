@@ -200,8 +200,12 @@ func TestBlock(t *testing.T) {
 				sent := start(func() error { return f.background(t) })
 				queuedVisitor := start(func() error { return f.list(t) })
 				queuedJob := start(func() error { return f.background(t) })
-				for _, done := range []<-chan error{sent, queuedVisitor, queuedJob} {
-					assertUnavailable(t, <-done, firstProbe+resumeMargin)
+				for i, done := range []<-chan error{sent, queuedVisitor, queuedJob} {
+					err := <-done
+					assertUnavailable(t, err, firstProbe+resumeMargin)
+					if u, _ := errors.AsType[*UnavailableError](err); u.NotSent != (i > 0) {
+						t.Errorf("request %d: NotSent = %v", i, u.NotSent)
+					}
 				}
 				assertReceived(t, f, "0s "+rankingPath)
 
@@ -532,15 +536,19 @@ func TestRunStopsDuringRequest(t *testing.T) {
 func TestTimeoutReplacesConnection(t *testing.T) {
 	addresses := make(chan string, 3)
 	hang := make(chan bool, 3)
+	stop := make(chan struct{})
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		addresses <- r.RemoteAddr
 		if <-hang {
-			maltest.Hang(w, r)
+			// Unlike maltest.Hang, not until the client leaves: the empty answer sent then
+			// can still arrive while the client is closing the connection.
+			<-stop
 		}
 	}))
 	server.EnableHTTP2 = true
 	server.StartTLS()
 	defer server.Close()
+	defer close(stop)
 
 	c := New(slog.New(slog.DiscardHandler), server.URL, maltest.ClientID)
 	transport := c.http.Transport.(*http.Transport)

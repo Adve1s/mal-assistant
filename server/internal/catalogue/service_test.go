@@ -441,14 +441,48 @@ func TestFailedRelations(t *testing.T) {
 
 				// The old relations stay, and a later try succeeds.
 				f.fail = nil
-				s := runFor(t, f, path, time.Hour)
+				s := runFor(t, f, path, 23*time.Hour+45*time.Minute)
 				if a := s.Current().ByID[1]; !a.RelationsKnown || len(a.Relations) != 1 {
 					t.Errorf("after the failure: %+v, want the previous relations", a)
 				}
-				assertRequests(t, f, "page 0", "relations 1", "relations 2", "relations 1")
+				assertRequests(t, f, "page 0", "relations 1", "relations 2", "page 0", "relations 1")
 			})
 		})
 	}
+}
+
+func TestStoppedCallsDoNotPutAnimeOff(t *testing.T) {
+	t.Parallel()
+	path := dbPath(t)
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeMAL{anime: tv(1, 2, 3)}
+		runFor(t, f, path, 15*time.Second)
+		f.requests = nil
+		f.fail = func(string) error { return &mal.UnavailableError{RetryAfter: time.Minute, NotSent: true} }
+		runFor(t, f, path, 5*time.Minute)
+		f.fail, f.requests = nil, nil
+		runFor(t, f, path, time.Minute)
+		assertRequests(t, f, "relations 1", "relations 2", "relations 3")
+	})
+}
+
+func TestMissingAnimeIsKeptAfterLongGap(t *testing.T) {
+	t.Parallel()
+	path := dbPath(t)
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeMAL{anime: music(20)}
+		runFor(t, f, path, time.Hour)
+		time.Sleep(2 * keepMissing)
+		f.anime = music(19)
+		s := runFor(t, f, path, time.Hour)
+		if s.Current().ByID[20] == nil {
+			t.Error("removed the first time it was missing")
+		}
+		s = runFor(t, f, path, keepMissing+48*time.Hour)
+		if s.Current().ByID[20] != nil {
+			t.Error("never removed")
+		}
+	})
 }
 
 func TestFailingRefreshDoesNotStopRelations(t *testing.T) {

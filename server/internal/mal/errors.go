@@ -21,6 +21,7 @@ var (
 // UnavailableError means MAL gave no usable answer, or that calls are stopped.
 type UnavailableError struct {
 	RetryAfter time.Duration
+	NotSent    bool // MAL never got the request, because calls are stopped.
 }
 
 func (*UnavailableError) Error() string { return "MAL is unavailable" }

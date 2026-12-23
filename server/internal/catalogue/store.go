@@ -74,7 +74,10 @@ const (
 	// they would come due together every time.
 	finishedMinAge = 60 * 24 * time.Hour
 	finishedMaxAge = 120 * 24 * time.Hour
-	retryRelations = 1 * time.Hour // After a failure.
+	// retryRelations is the wait after a failure. It is at least the time between two
+	// refreshes: retried more often, one anime that always fails could look like MAL
+	// failing when nothing else is due.
+	retryRelations = refreshInterval
 )
 
 // errShrunk protects the catalogue from a MAL answer that ends too early.
@@ -115,8 +118,15 @@ func (s *store) inTx(ctx context.Context, change func(tx *sql.Tx) error) error {
 
 // refreshedAt returns when the last refresh finished, or the zero time.
 func (s *store) refreshedAt(ctx context.Context) (time.Time, error) {
+	return lastSeen(ctx, s.db)
+}
+
+// lastSeen is refreshedAt for either the database or a transaction.
+func lastSeen(ctx context.Context, db interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}) (time.Time, error) {
 	var at sql.NullInt64
-	err := s.db.QueryRowContext(ctx, `SELECT max(seen_at) FROM anime`).Scan(&at)
+	err := db.QueryRowContext(ctx, `SELECT max(seen_at) FROM anime`).Scan(&at)
 	if err != nil || !at.Valid {
 		return time.Time{}, err
 	}
@@ -150,9 +160,13 @@ func (s *store) stagePage(ctx context.Context, now time.Time, offset int, anime 
 // right, it returns errShrunk, keeps the catalogue and drops the pages.
 func (s *store) finishRefresh(ctx context.Context, now time.Time) error {
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		previous, err := lastSeen(ctx, tx)
+		if err != nil {
+			return err
+		}
 		var before int
 		// Those kept by keepMissing would make every later refresh look smaller.
-		err := tx.QueryRowContext(ctx, `SELECT count(*) FROM anime WHERE seen_at = (SELECT max(seen_at) FROM anime)`).Scan(&before)
+		err = tx.QueryRowContext(ctx, `SELECT count(*) FROM anime WHERE seen_at = ?`, previous.Unix()).Scan(&before)
 		if err != nil {
 			return err
 		}
@@ -166,11 +180,16 @@ func (s *store) finishRefresh(ctx context.Context, now time.Time) error {
 		if after == 0 || after < before*9/10 {
 			return errShrunk
 		}
+		// Never those missing for the first time, however long ago the previous refresh was.
+		oldest := now.Add(-keepMissing)
+		if previous.Before(oldest) {
+			oldest = previous
+		}
 		_, err = tx.ExecContext(ctx, `
 			DELETE FROM anime WHERE seen_at < ?;
 			DELETE FROM relations WHERE anime_id NOT IN (SELECT id FROM anime);
 			DELETE FROM relation_fetches WHERE anime_id NOT IN (SELECT id FROM anime);
-			DELETE FROM staged_pages;`, now.Add(-keepMissing).Unix())
+			DELETE FROM staged_pages;`, oldest.Unix())
 		return err
 	})
 	if errors.Is(err, errShrunk) {

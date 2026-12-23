@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"sync"
@@ -55,7 +56,14 @@ func New(log *slog.Logger, baseURL, clientID string) *Client {
 	// HTTP/1 closes a connection when a request on it times out. HTTP/2 would keep using
 	// it, so after a network failure every request could time out for many minutes.
 	// Not a clone of http.DefaultTransport, which would still offer HTTP/2 to the server.
-	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, Protocols: new(http.Protocols)}
+	transport := &http.Transport{
+		Proxy:     http.ProxyFromEnvironment,
+		Protocols: new(http.Protocols),
+		// Go goes on connecting after the request has timed out, so that needs its own limits.
+		DialContext:         (&net.Dialer{Timeout: requestTimeout}).DialContext,
+		TLSHandshakeTimeout: requestTimeout,
+		IdleConnTimeout:     90 * time.Second,
+	}
 	transport.Protocols.SetHTTP1(true)
 	return &Client{
 		log: log,
@@ -234,10 +242,12 @@ func (f *failures) record(ok bool) {
 }
 
 // stopCalls fails everything that waits and makes Run probe until MAL answers again.
+// Its error is for the request that caused it.
 func (c *Client) stopCalls() error {
 	c.probeDelay = firstProbe
 	c.log.Warn("MAL calls stopped", "next_try_seconds", c.probeDelay.Seconds())
-	return c.queue.pause(time.Now().Add(c.probeDelay))
+	c.queue.pause(time.Now().Add(c.probeDelay))
+	return &UnavailableError{RetryAfter: c.probeDelay + resumeMargin}
 }
 
 // catalogueAnswers checks whether MAL works at all. It asks for the catalogue and not
