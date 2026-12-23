@@ -15,6 +15,9 @@ const listPageSize = 1000
 // urgentPages is how many pages of a list go ahead of new visitors.
 const urgentPages = 5
 
+// maxPages is far above any real list. It ends the loop if MAL's paging breaks.
+const maxPages = 100
+
 // validUsername also keeps "..", "/" and MAL's special name "@me" out of the URL.
 // MAL's own length limit is lower. This one only keeps URLs short, because MAL could
 // answer a huge one with a 403, which stops calls for everyone.
@@ -34,7 +37,7 @@ func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, er
 		return nil, ErrUserNotFound
 	}
 	entries := []ListEntry{}
-	for page := 0; ; page++ {
+	for page := range maxPages {
 		p := nextPage
 		switch {
 		case page == 0:
@@ -77,4 +80,6 @@ func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, er
 			return entries, nil
 		}
 	}
+	c.log.Warn("MAL sent a list without an end")
+	return nil, &UnavailableError{RetryAfter: retryAfterFailure}
 }

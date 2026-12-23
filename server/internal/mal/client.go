@@ -19,7 +19,7 @@ const BaseURL = "https://api.myanimelist.net/v2"
 const (
 	visitorSpacing    = 1 * time.Second  // Between any two requests.
 	backgroundSpacing = 10 * time.Second // Between two background jobs.
-	maxWait           = 20 * time.Second // For a visitor's first request to start.
+	maxWait           = 20 * time.Second // For a visitor's request to start.
 	requestTimeout    = 15 * time.Second
 
 	maxNoAnswers  = 3 // Requests without an answer in a row before the catalogue is tried too.
@@ -94,7 +94,7 @@ func (c *Client) get(ctx context.Context, p priority, path string, query url.Val
 		return nil, err
 	}
 	var tooLong <-chan time.Time // While nil, its case below never happens.
-	if p == visitor {
+	if p == visitor || p == latePage {
 		tooLong = time.After(maxWait)
 	}
 	for {
@@ -116,6 +116,11 @@ func (c *Client) get(ctx context.Context, p priority, path string, query url.Val
 // answer sends j and decides what the response means, for j and for later calls.
 func (c *Client) answer(ctx context.Context, j *job) ([]byte, error) {
 	status, body, err := c.send(ctx, j.ctx, j.path, j.query)
+	if status == http.StatusTooManyRequests {
+		// A block even if the body was cut off or the visitor has left.
+		c.log.Warn("MAL refused a request", "status", status)
+		return nil, c.stopCalls()
+	}
 	if err != nil {
 		// A cancelled request says nothing about MAL.
 		if j.ctx.Err() != nil {
@@ -130,7 +135,11 @@ func (c *Client) answer(ctx context.Context, j *job) ([]byte, error) {
 		c.log.Warn("no answer from MAL", "in_a_row", c.noAnswers)
 		if c.noAnswers >= maxNoAnswers {
 			// They could all be one visitor retrying a list that MAL is slow to load.
-			if status, ok := c.catalogueAnswers(ctx); !ok {
+			status, ok := c.catalogueAnswers(ctx)
+			if ctx.Err() != nil {
+				return nil, &UnavailableError{RetryAfter: retryAfterFailure}
+			}
+			if !ok {
 				c.log.Warn("no answer for the catalogue either", "status", status)
 				return nil, c.stopCalls()
 			}
@@ -149,14 +158,14 @@ func (c *Client) answer(ctx context.Context, j *job) ([]byte, error) {
 		return nil, ErrListPrivate
 	}
 	c.log.Warn("MAL refused a request", "status", status)
-	if status == http.StatusForbidden || status == http.StatusTooManyRequests {
+	if status == http.StatusForbidden {
 		return nil, c.stopCalls()
 	}
 	return nil, &UnavailableError{RetryAfter: retryAfterFailure}
 }
 
-// send makes one request. Its error means there was no complete answer, and doesn't
-// say why: net/http's own error contains the URL, and so the username.
+// send makes one request. Its error means there was no complete answer, though the
+// status is set if that much arrived. The error doesn't say why: net/http's own error contains the URL, and so the username.
 func (c *Client) send(runCtx, callerCtx context.Context, path string, query url.Values) (int, []byte, error) {
 	ctx, cancel := context.WithTimeout(callerCtx, requestTimeout)
 	defer cancel()
@@ -178,7 +187,7 @@ func (c *Client) send(runCtx, callerCtx context.Context, path string, query url.
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, maxBody))
 	if err != nil {
-		return 0, nil, errNoAnswer
+		return res.StatusCode, nil, errNoAnswer
 	}
 	return res.StatusCode, body, nil
 }

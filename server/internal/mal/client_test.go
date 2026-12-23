@@ -283,6 +283,43 @@ func TestHugeListLetsVisitorsIn(t *testing.T) {
 	})
 }
 
+func TestHugeListGivesUpWhenOthersKeepComing(t *testing.T) {
+	run(t, func(t *testing.T, f fixture) {
+		f.mal.SetList("huge", make([]maltest.Entry, 30_000)...)
+		huge := start(func() error { _, err := f.UserList(t.Context(), "huge"); return err })
+		var others []<-chan error
+		for range 40 { // As fast as MAL may be asked, so the line never empties.
+			for range 2 {
+				others = append(others, start(func() error { return f.list(t) }))
+			}
+			time.Sleep(time.Second)
+		}
+		select {
+		case err := <-huge:
+			if _, isBusy := errors.AsType[*BusyError](err); !isBusy {
+				t.Errorf("error = %v, want BusyError", err)
+			}
+		default:
+			t.Error("the huge list still waits after 40 seconds")
+		}
+		for _, done := range others {
+			<-done
+		}
+	})
+}
+
+func TestCutOff429StopsCalls(t *testing.T) {
+	run(t, func(t *testing.T, f fixture) {
+		f.mal.Override(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(429)
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler) // Drops the connection before the body ends.
+		})
+		assertUnavailable(t, f.list(t), firstProbe+resumeMargin)
+		assertReceived(t, f, "0s "+listPath)
+	})
+}
+
 func TestOneSlowListDoesNotStopCalls(t *testing.T) {
 	run(t, func(t *testing.T, f fixture) {
 		f.mal.SetList("other")
@@ -442,6 +479,30 @@ func TestVisitorLeaves(t *testing.T) {
 		f.mal.Override(nil)
 		if err := f.list(t); err != nil {
 			t.Errorf("next visitor: %v", err)
+		}
+	})
+}
+
+func TestRunStopsDuringCatalogueCheck(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fake := &maltest.Server{}
+		fake.Override(maltest.Hang)
+		server := httptest.NewTestServer(t, fake)
+		logs := &bytes.Buffer{}
+		c := New(slog.New(slog.NewJSONHandler(logs, nil)), "http://mal.test", maltest.ClientID)
+		c.http.Transport = server.Client().Transport
+		ctx, cancel := context.WithCancel(t.Context())
+		go c.Run(ctx)
+
+		for range maxNoAnswers - 1 {
+			c.UserList(t.Context(), marker)
+		}
+		done := start(func() error { _, err := c.UserList(t.Context(), marker); return err })
+		time.Sleep(requestTimeout + time.Second) // Now the catalogue request hangs.
+		cancel()
+		assertUnavailable(t, <-done, retryAfterFailure)
+		if strings.Contains(logs.String(), "stopped") {
+			t.Errorf("a shutdown was logged as a MAL failure: %s", logs)
 		}
 	})
 }

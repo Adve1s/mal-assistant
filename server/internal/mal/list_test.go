@@ -81,6 +81,16 @@ func TestUserListShortPages(t *testing.T) {
 	})
 }
 
+func TestUserListWithoutEnd(t *testing.T) {
+	run(t, func(t *testing.T, f fixture) {
+		f.mal.Override(maltest.Answer(200, `{"data":[],"paging":{"next":"https://mal.test/more"}}`))
+		assertUnavailable(t, f.list(t), retryAfterFailure)
+		if n := len(f.mal.Requests()); n != maxPages {
+			t.Errorf("sent %d requests, want %d", n, maxPages)
+		}
+	})
+}
+
 func TestUserListErrors(t *testing.T) {
 	run(t, func(t *testing.T, f fixture) {
 		f.mal.SetPrivate("private")
