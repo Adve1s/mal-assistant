@@ -1,0 +1,241 @@
+// Package mal reads from the official MyAnimeList API, one request at a time.
+package mal
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"time"
+)
+
+// BaseURL is the real API. Tests use a fake server instead.
+const BaseURL = "https://api.myanimelist.net/v2"
+
+// Starting values to tune.
+const (
+	visitorSpacing    = 1 * time.Second  // Between any two requests.
+	backgroundSpacing = 10 * time.Second // Between two background jobs.
+	maxWait           = 20 * time.Second // For a visitor's request to start.
+	requestTimeout    = 15 * time.Second
+
+	maxNoAnswers  = 3 // Requests without an answer in a row before the catalogue is tried too.
+	firstProbe    = 1 * time.Minute
+	maxProbeDelay = 10 * time.Minute
+
+	resumeMargin      = requestTimeout   // Time for a probe to finish.
+	retryAfterFailure = 30 * time.Second // After a failure that doesn't stop calls.
+)
+
+// maxBody is far above any real answer. It protects the server's small memory.
+const maxBody = 16 << 20
+
+// Client makes every MAL call. Its methods can be used from several goroutines, but
+// they only get answers while Run is running.
+type Client struct {
+	log      *slog.Logger
+	http     *http.Client
+	baseURL  string
+	clientID string
+	queue    *queue
+
+	// Used only by Run, so they need no lock.
+	lastStart      time.Time
+	lastBackground time.Time
+	noAnswers      int           // In a row.
+	probeDelay     time.Duration // 0 while calls are allowed.
+}
+
+func New(log *slog.Logger, baseURL, clientID string) *Client {
+	return &Client{
+		log: log,
+		http: &http.Client{
+			// Following a redirect would send the Client ID to wherever it points.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		baseURL:  baseURL,
+		clientID: clientID,
+		queue:    newQueue(),
+	}
+}
+
+// Run sends the queued requests until ctx is cancelled. Call it once, in its own
+// goroutine, and stop it only after everything that uses the client.
+func (c *Client) Run(ctx context.Context) {
+	for {
+		if c.probeDelay > 0 {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(c.probeDelay):
+				c.probe(ctx)
+			}
+			continue
+		}
+		j := c.queue.next(ctx, c.lastStart, c.lastBackground)
+		if j == nil {
+			return
+		}
+		if j.priority == background {
+			c.lastBackground = time.Now()
+		}
+		body, err := c.answer(ctx, j)
+		j.done <- result{body, err}
+	}
+}
+
+// get queues a request and waits for its answer.
+func (c *Client) get(ctx context.Context, p priority, path string, query url.Values) ([]byte, error) {
+	j := &job{ctx: ctx, priority: p, path: path, query: query, done: make(chan result, 1)}
+	if err := c.queue.add(j); err != nil {
+		return nil, err
+	}
+	var tooLong <-chan time.Time // While nil, its case below never happens.
+	if p == visitor || p == latePage {
+		tooLong = time.After(maxWait)
+	}
+	for {
+		select {
+		case r := <-j.done:
+			return r.body, r.err
+		case <-ctx.Done():
+			c.queue.remove(j)
+			return nil, ctx.Err()
+		case <-tooLong:
+			if c.queue.remove(j) {
+				return nil, &BusyError{RetryAfter: maxWait}
+			}
+			// The request has started, so keep waiting for its answer.
+		}
+	}
+}
+
+// answer sends j and decides what the response means, for j and for later calls.
+func (c *Client) answer(ctx context.Context, j *job) ([]byte, error) {
+	status, body, err := c.send(ctx, j.ctx, j.path, j.query)
+	if status == http.StatusTooManyRequests {
+		// A block even if the body was cut off or the visitor has left.
+		c.log.Warn("MAL refused a request", "status", status)
+		return nil, c.stopCalls()
+	}
+	if err != nil {
+		// A cancelled request says nothing about MAL.
+		if j.ctx.Err() != nil {
+			return nil, j.ctx.Err()
+		}
+		if ctx.Err() != nil {
+			return nil, &UnavailableError{RetryAfter: retryAfterFailure}
+		}
+	}
+	if err != nil || status == http.StatusGatewayTimeout {
+		c.noAnswers++
+		c.log.Warn("no answer from MAL", "in_a_row", c.noAnswers)
+		if c.noAnswers >= maxNoAnswers {
+			// They could all be one visitor retrying a list that MAL is slow to load.
+			status, ok := c.catalogueAnswers(ctx)
+			if ctx.Err() != nil {
+				return nil, &UnavailableError{RetryAfter: retryAfterFailure}
+			}
+			if !ok {
+				c.log.Warn("no answer for the catalogue either", "status", status)
+				return nil, c.stopCalls()
+			}
+			c.noAnswers = 0
+		}
+		return nil, &UnavailableError{RetryAfter: retryAfterFailure}
+	}
+	c.noAnswers = 0
+
+	switch {
+	case status == http.StatusOK:
+		return body, nil
+	case status == http.StatusNotFound:
+		return nil, errNotFound
+	case status == http.StatusForbidden && isPrivateList(body):
+		return nil, ErrListPrivate
+	}
+	c.log.Warn("MAL refused a request", "status", status)
+	if status == http.StatusForbidden {
+		return nil, c.stopCalls()
+	}
+	return nil, &UnavailableError{RetryAfter: retryAfterFailure}
+}
+
+// send makes one request. Its error means there was no complete answer, though the
+// status is set if that much arrived. The error doesn't say why: net/http's own error contains the URL, and so the username.
+func (c *Client) send(runCtx, callerCtx context.Context, path string, query url.Values) (int, []byte, error) {
+	ctx, cancel := context.WithTimeout(callerCtx, requestTimeout)
+	defer cancel()
+	// A context has one parent, so pass on runCtx's cancellation by hand.
+	defer context.AfterFunc(runCtx, cancel)()
+
+	errNoAnswer := errors.New("no answer from MAL")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path+"?"+query.Encode(), nil)
+	if err != nil {
+		return 0, nil, errNoAnswer
+	}
+	req.Header.Set("X-MAL-CLIENT-ID", c.clientID)
+
+	c.lastStart = time.Now()
+	res, err := c.http.Do(req)
+	if err != nil {
+		return 0, nil, errNoAnswer
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxBody))
+	if err != nil {
+		return res.StatusCode, nil, errNoAnswer
+	}
+	return res.StatusCode, body, nil
+}
+
+// stopCalls fails everything that waits and makes Run probe until MAL answers again.
+func (c *Client) stopCalls() error {
+	c.probeDelay = firstProbe
+	c.log.Warn("MAL calls stopped", "next_try_seconds", c.probeDelay.Seconds())
+	return c.queue.pause(time.Now().Add(c.probeDelay))
+}
+
+// catalogueAnswers checks whether MAL works at all. It asks for the catalogue and not
+// for a visitor's list, because one odd username could then keep everyone out.
+func (c *Client) catalogueAnswers(ctx context.Context) (status int, ok bool) {
+	select {
+	case <-ctx.Done():
+		return 0, false
+	case <-time.After(time.Until(c.lastStart.Add(visitorSpacing))):
+	}
+	status, _, err := c.send(ctx, ctx, "/anime/ranking", url.Values{
+		"ranking_type": {"bypopularity"},
+		"limit":        {"1"},
+	})
+	return status, err == nil && status == http.StatusOK
+}
+
+// probe allows calls again if MAL answers, and otherwise waits longer.
+func (c *Client) probe(ctx context.Context) {
+	status, ok := c.catalogueAnswers(ctx)
+	if ctx.Err() != nil {
+		return
+	}
+	if ok {
+		c.log.Info("MAL calls resumed")
+		c.probeDelay, c.noAnswers = 0, 0
+		c.queue.resume()
+		return
+	}
+	c.probeDelay = min(2*c.probeDelay, maxProbeDelay)
+	c.log.Warn("MAL still unavailable", "status", status, "next_try_seconds", c.probeDelay.Seconds())
+	c.queue.pause(time.Now().Add(c.probeDelay))
+}
+
+// isPrivateList matches the exact body recorded from a private list in December 2026.
+// MAL also uses 403 to block clients, so anything else counts as a block.
+func isPrivateList(body []byte) bool {
+	var answer struct{ Message, Error string }
+	return json.Unmarshal(body, &answer) == nil &&
+		answer.Error == "not_permitted" &&
+		answer.Message == "Access to this list has been restricted by the owner."
+}
