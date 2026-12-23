@@ -5,8 +5,8 @@ Numbers marked *start* are starting values to tune.
 
 ## Included
 
-- Enter a MAL username and get up to 20 picks, each with a reason naming up to two anime the visitor liked.
-- A separate "New" section: up to 10 recent anime the ratings model doesn't cover.
+- Enter a MAL username and get up to 20 picks, each with a reason naming up to two anime the visitor liked and counting the others behind it.
+- A separate "New" tab: up to 10 recent anime the ratings model doesn't cover.
 - Filters: genre, length, popularity, hide planned.
 - "Not interested", kept in the browser.
 - Messages for: user not found, private list, empty list, MAL unavailable, site busy, too many requests.
@@ -39,7 +39,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 
 | Entries | Shown |
 |---|---|
-| 0-4 | Popular, well-rated anime, labelled as not personal. No "because you liked" reasons. |
+| 0-4 | Popular, well-rated anime, labelled as not personal. No reasons. |
 | 5-19 | Personal picks, with a note that more ratings improve them. |
 | 20+ | Personal picks. |
 
@@ -66,7 +66,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 - Length: movie; up to 14 episodes; 15 or more. Movies match only "movie", and an unknown episode count matches only "any".
 - Popularity, by the API's `popularity` field (its `rank` field is the score rank): well-known 1-500, lesser-known 501-2,000, hidden gems 2,001+ (*start*).
 - Filters apply to both sections before the top picks are chosen, so a filtered list is as full as possible.
-- Only anime with a positive model score are picks. When fewer than 20 match, show those and say that the filters are narrow. Hide the New section when nothing in it matches.
+- Only anime with a positive model score are picks. When fewer than 20 match, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
 
 **Not interested** hides the anime's whole franchise and lowers similar anime:
 - Main picks: subtract 0.25 (*start*) of its model weights. Anime outside the model have none, so they only get hidden. In tests with disliked anime, 0.25 cut disliked picks by about 14% while hits went from 47% to 46%. Subtracting 1.0 cut hits to 42%.
@@ -113,8 +113,8 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - Log the route pattern, status and duration. No IP addresses.
 - Take the visitor's IP from the `X-Forwarded-For` header Caddy sets. The connection itself always comes from Caddy, so using that address would put all visitors under one limit. Don't publish the app's port.
 - Per-IP rate limit counters live in memory and are dropped after 10 minutes without use.
-- The browser keeps the username, list and "Not interested" choices for 30 days after the last refresh. "Forget me" deletes them at once.
-- Next to the button: "By continuing, you agree to the privacy policy", with a link. Nothing is fetched before the button is pressed.
+- The browser keeps the username, list and "Not interested" choices for 30 days after the last refresh. "Delete my data" deletes them at once.
+- Next to the button: "By continuing you agree to the privacy policy", with a link. What is kept, where and for how long is explained in the policy, not on the home page. Nothing is fetched before the button is pressed.
 - Cover images load from MAL's CDN, so MAL sees visitors' IP addresses. The privacy policy must say so.
 
 ### MAL requests
@@ -137,7 +137,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 
 ### Model
 
-- Item-item collaborative filtering (EASE), as in `~/Projects/research-mal-assistant/probe/train.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason. The two anime named must come from different franchises.
+- Item-item collaborative filtering (EASE), as in `~/Projects/research-mal-assistant/probe/train.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason. The two anime named must come from different franchises. They can be a small part of the score, so the reason also counts the other liked anime with a positive weight: "Because you liked A, B and 14 more", or "A and B" when there are no others.
 - For each liked anime, keep its 800 largest weights by absolute value, as 8-bit values (19 MB in total). Negative weights matter for accuracy. With 400 (9.5 MB) accuracy is about the same, but genre and popularity filters often leave fewer than 20 picks for short lists.
 - Measured on about 3,000 users left out of training, with a quarter of each user's ratings hidden. A favourite is a hidden anime scored above the average of the visible ratings, from a franchise with no visible rating. A user's result is `favourites in the top 20 / min(20, favourites)`; skip users with fewer than 2 favourites. The second column ranks and counts only anime outside the 500 most popular.
 
@@ -165,6 +165,13 @@ All under `/api/v1`, JSON, usable by a future Android app.
 ### Look
 
 Dark and poster-led: cover art carries the colour on a quiet background. Designed for phones first. It must not look like MAL or suggest that MAL endorses it.
+
+The mock-ups are in [design/](design/): open `design/index.html` in a browser to see every screen and message, phone and desktop. `style.css`, the fonts, the home page artwork and the message texts can be reused; the scripts only fake the states.
+
+- Personal picks and New are two tabs that stay at the top while scrolling, so New is always one tap away. Filters apply to both.
+- The "Not interested" button is labelled "Hide".
+- The home page shows its own artwork, never MAL covers, because nothing is fetched before the button is pressed.
+- Fonts are served by the site, not by Google. The files are cut down to Latin, common symbols and 次, "next"; other characters use the visitor's system font.
 
 ## How we know it works
 
@@ -196,7 +203,7 @@ Hosting and the MAL jobs come early: the relations take days to fetch, and MAL's
 9. **New section and short lists.** *Done when* tests cover each row of the short-list table, the New picks clearly differ between the three lists, and the owner finds both sections sensible for them.
 10. **API.** The three endpoints, validation, size limits, per-IP limits. *Done when* the privacy test passes and picks for a real username come back from the Linode.
 11. **Design.** Mock-ups of home, loading, results and error screens for phone and desktop. *Done when* the owner approves them.
-12. **Website: getting a list.** SvelteKit setup, home, consent, loading, every message, browser storage, "Forget me". *Done when* every error can be shown using the fake MAL server, and the built container serves a file from `_app`.
+12. **Website: getting a list.** SvelteKit setup, home, consent, loading, every message, browser storage, "Delete my data". *Done when* every error can be shown using the fake MAL server, and the built container serves a file from `_app`.
 13. **Website: results.** Picks, reasons, badges, New section, short-list notes, a button to refresh the list from MAL. *Done when* it matches the approved design on a phone and a desktop.
 14. **Website: filters and "Not interested".** *Done when* both work without another MAL request and survive a reload.
 15. **Launch.** Privacy policy, abuse contact, MAL credit, load test, uptime monitors for both health endpoints. *Done when* every check above passes. Then remove the password and notify MAL through its support form.

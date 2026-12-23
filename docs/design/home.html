@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Tsugimi</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top wrap"><a class="wordmark" href="home.html">Tsugimi</a></header>
+    <main>
+      <div class="shelf" aria-hidden="true">
+        <svg viewBox="0 0 200 300">
+          <rect width="200" height="300" fill="#e8c9b0" />
+          <circle cx="66" cy="78" r="34" fill="#f7ead9" />
+          <path d="M0 210 70 120 128 196 158 160 200 214V300H0Z" fill="#7d8f8a" />
+          <path d="M0 256 52 206 112 262 160 226 200 258V300H0Z" fill="#3f5654" />
+        </svg>
+        <svg viewBox="0 0 200 300">
+          <rect width="200" height="300" fill="#4a3a63" />
+          <g transform="rotate(-18 100 128)" fill="none" stroke="#f4e3cf" stroke-width="7">
+            <ellipse cx="100" cy="128" rx="84" ry="17" />
+            <circle cx="100" cy="128" r="50" fill="#e9b872" stroke="none" />
+            <path d="M50 128a50 50 0 0 0 100 0Z" fill="#d28a5c" stroke="none" />
+            <path d="M16 128a84 17 0 0 0 168 0" />
+          </g>
+          <g fill="#f4e3cf"><circle cx="34" cy="42" r="3" /><circle cx="160" cy="58" r="4" /><circle cx="46" cy="230" r="4" /><circle cx="146" cy="254" r="3" /><circle cx="104" cy="214" r="2" /></g>
+        </svg>
+        <svg viewBox="0 0 200 300">
+          <rect width="200" height="300" fill="#2f6f73" />
+          <g stroke="#8fc0b8" stroke-width="3"><path d="M30 10 14 58M78 0 58 60M126 16 112 58M178 6 158 66M24 210 10 252M186 200 170 248M44 262 34 292M160 268 152 292" /></g>
+          <path d="M100 142V238a14 14 0 0 0 28 0" fill="none" stroke="#f3e4c8" stroke-width="7" stroke-linecap="round" />
+          <path d="M22 158a78 78 0 0 1 156 0q-13-13-26 0-13-13-26 0-13-13-26 0-13-13-26 0-13-13-26 0-13-13-26 0Z" fill="#d9573f" />
+          <path d="M74 158q4-54 26-78 22 24 26 78-13-13-26 0-13-13-26 0Z" fill="#ef7f5f" />
+        </svg>
+        <svg viewBox="0 0 200 300">
+          <rect width="200" height="300" fill="#e3a83b" />
+          <path d="M36 300V176L46 118 82 146H118L154 118 164 176V300Z" fill="#2a2230" />
+          <g fill="#f6e7c4"><ellipse cx="74" cy="194" rx="15" ry="12" /><ellipse cx="126" cy="194" rx="15" ry="12" /></g>
+          <g fill="#2a2230"><ellipse cx="76" cy="194" rx="4" ry="11" /><ellipse cx="124" cy="194" rx="4" ry="11" /></g>
+          <path d="M93 214h14l-7 8Z" fill="#e88f8f" />
+          <g stroke="#f6e7c4" stroke-width="2"><path d="M60 220 24 212M60 228 26 234M140 220 176 212M140 228 174 234" /></g>
+        </svg>
+        <svg viewBox="0 0 200 300">
+          <rect width="200" height="300" fill="#23314f" />
+          <circle cx="146" cy="62" r="28" fill="#f3e4c8" />
+          <path d="M0 196 60 150 124 190 200 138V300H0Z" fill="#35486e" />
+          <rect y="212" width="200" height="50" fill="#c9d3cf" />
+          <rect y="244" width="200" height="7" fill="#d9573f" />
+          <g fill="#f0b95a"><rect x="8" y="221" width="26" height="17" /><rect x="42" y="221" width="26" height="17" /><rect x="76" y="221" width="26" height="17" /><rect x="110" y="221" width="26" height="17" /><rect x="144" y="221" width="26" height="17" /><rect x="178" y="221" width="26" height="17" /></g>
+          <rect y="262" width="200" height="38" fill="#161f35" />
+        </svg>
+        <svg viewBox="0 0 200 300">
+          <rect width="200" height="300" fill="#f0dcc0" />
+          <circle cx="100" cy="136" r="62" fill="#d9573f" />
+          <path d="M0 176q25-22 50 0t50 0 50 0 50 0V300H0Z" fill="#4f9a98" />
+          <path d="M-25 212q25-22 50 0t50 0 50 0 50 0 50 0V300H-25Z" fill="#2f6f73" />
+          <path d="M0 250q25-22 50 0t50 0 50 0 50 0V300H0Z" fill="#23464f" />
+        </svg>
+        <div class="next-slot" lang="ja">次</div>
+      </div>
+
+      <div class="ask wrap">
+        <div class="intro">
+          <h1>What to watch next</h1>
+          <p>Recommendations from your anime list on MyAnimeList. <span style="white-space: nowrap">No sign-up.</span></p>
+        </div>
+        <form class="username">
+          <div class="notice" role="alert" id="message" hidden></div>
+          <label for="username">MyAnimeList username</label>
+          <input id="username" type="text" maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" />
+          <button class="primary">Show my picks</button>
+          <small>
+            By continuing you agree to the <a href="#privacy">privacy policy</a>.
+          </small>
+        </form>
+      </div>
+    </main>
+    <footer>
+      <div class="wrap">
+        <p class="muted">
+          Anime data from <a href="https://myanimelist.net">MyAnimeList</a>. Tsugimi isn’t affiliated
+          with or endorsed by MyAnimeList.
+        </p>
+        <a href="#privacy">Privacy policy</a>
+        <a href="#report">Report a problem</a>
+      </div>
+    </footer>
+    <script>
+      // home.html#user_not_found and so on show each message.
+      const messages = {
+        user_not_found: ["User not found", "There’s no MyAnimeList user called mossy_kettle. Check the spelling and try again."],
+        list_private: ["This list is private", "You can make it public in your MyAnimeList settings, then try again."],
+        list_empty: ["This list is empty", "Add the anime you’ve finished on MyAnimeList, then try again. Picks get personal once you’ve added 5 you liked."],
+        mal_unavailable: ["MyAnimeList isn’t responding", "This isn’t about your username. Try again in about 4 minutes."],
+        busy: ["Tsugimi is busy right now", "Try again in about 30 seconds."],
+        rate_limited: ["Too many requests", "This connection has sent a lot of requests. Try again in about a minute."],
+        bad_request: ["That’s not a valid username", "Usernames can only have letters, numbers, - and _."],
+        offline: ["Can’t reach Tsugimi", "Check your internet connection, then try again."],
+      };
+      function show() {
+        const found = messages[location.hash.slice(1)];
+        const box = document.getElementById("message");
+        box.hidden = !found;
+        document.getElementById("username").value = !found ? "" : location.hash === "#bad_request" ? "mossy kettle!" : "mossy_kettle";
+        if (found) box.innerHTML = `<strong>${found[0]}</strong>${found[1]}`;
+      }
+      addEventListener("hashchange", show);
+      show();
+      document.querySelector("form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        location.href = "results.html#loading";
+      });
+    </script>
+  </body>
+</html>

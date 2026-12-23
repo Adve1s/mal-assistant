@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Your picks - Tsugimi</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top wrap"><a class="wordmark" href="home.html">Tsugimi</a></header>
+    <main class="wrap">
+      <div class="results-head">
+        <h1 id="heading" aria-live="polite"></h1>
+        <p id="note"></p>
+        <div class="list-line muted" id="list-line">
+          <span>mossy_kettle’s list, loaded <span id="loaded"></span></span>
+          <button class="quiet">Reload</button>
+          <a class="quiet" href="home.html">Use another username</a>
+        </div>
+      </div>
+      <div class="notice" id="notice" role="alert" hidden></div>
+      <div class="bar" id="bar">
+        <div class="tabs" role="tablist" aria-label="Picks">
+          <button role="tab" id="tab-picks" aria-controls="panel"></button>
+          <button role="tab" id="tab-new" aria-controls="panel"></button>
+        </div>
+        <button class="secondary" id="open-filters">Filters</button>
+      </div>
+      <div id="panel" role="tabpanel">
+        <div class="active-filters" id="active"></div>
+        <p class="muted" id="tab-note"></p>
+        <ol class="picks" id="picks"></ol>
+      </div>
+    </main>
+
+    <dialog id="filters" aria-labelledby="filters-title">
+      <div class="scroll">
+        <h2 id="filters-title" tabindex="-1" autofocus>Filters</h2>
+        <fieldset>
+          <legend>Length</legend>
+          <div class="options" data-radio="length" data-options="Any|Movie|Up to 14 episodes|15 or more episodes"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Popularity</legend>
+          <div class="options" data-radio="popularity" data-options="Any|Well-known|Lesser-known|Hidden gems"></div>
+        </fieldset>
+        <label class="check"><input type="checkbox" /> Hide anime you plan to watch</label>
+        <fieldset>
+          <legend>Any of these genres</legend>
+          <div class="options" id="genres"></div>
+          <button class="quiet" id="all-genres"></button>
+        </fieldset>
+      </div>
+      <div class="done">
+        <button class="secondary">Clear all</button>
+        <button class="primary" id="close-filters">Close</button>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" hidden>
+      <span>Perfect Blue is hidden, and anime like it will rank lower.</span>
+      <button class="quiet">Undo</button>
+    </div>
+
+    <footer>
+      <div class="wrap">
+        <p class="muted">
+          Anime data from <a href="https://myanimelist.net">MyAnimeList</a>. Tsugimi isn’t affiliated
+          with or endorsed by MyAnimeList.
+        </p>
+        <button class="quiet">Delete my data</button>
+        <a href="#privacy">Privacy policy</a>
+        <a href="#report">Report a problem</a>
+      </div>
+    </footer>
+
+    <script src="sample-data.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const base = "https://cdn.myanimelist.net/images/anime/";
+
+      function card(a) {
+        const link = `href="https://myanimelist.net/anime/${a.id}"`;
+        const large = a.cover.replace(/(\.\w+)$/, "l$1");
+        const reason = a.because
+          ? `Because you liked <b>${a.because[0]}</b>, <b>${a.because[1]}</b> and ${a.others} more`
+          : a.shares
+            ? `Shares ${a.shares.map((g) => `<b>${g}</b>`).join(" and ")} with anime you liked`
+            : "";
+        return `<li class="pick">
+          <a class="poster" ${link} tabindex="-1" aria-hidden="true"><img alt="" loading="lazy"
+            srcset="${base}${a.cover} 225w, ${base}${large} 425w"
+            sizes="(min-width: 640px) 230px, 40vw" src="${base}${a.cover}" /></a>
+          <div class="text">
+            <h3><a ${link}>${a.title}</a></h3>
+            ${a.malTitle ? `<p class="mal-title">${a.malTitle}</p>` : ""}
+            <p class="facts">${a.facts}</p>
+            ${a.planned ? `<p class="planned">Plan to watch</p>` : ""}
+            ${reason ? `<p class="reason">${reason}</p>` : ""}
+            <button class="quiet dismiss" aria-label="Hide ${a.title} and show fewer like it" title="Hide this and show fewer like it">Hide</button>
+          </div>
+        </li>`;
+      }
+
+      // results.html#few and so on show each state.
+      const states = {
+        loading: { heading: "Finding your picks", note: "This takes a few seconds, or up to 20 when it’s busy.", loading: true },
+        results: {},
+        few: { note: "Picks get better the more anime you rate on MyAnimeList." },
+        popular: { heading: "Popular anime", note: "These are popular with everyone. Rate 5 anime you liked on MyAnimeList to get personal picks.", popular: true },
+        narrow: { heading: "5 picks match your filters", note: "Remove a filter to see more.", active: ["Movie", "Award Winning"] },
+        none: { heading: "No matches", active: ["Hidden gems", "Racing"] },
+        filters: { filters: true },
+        hidden: { toast: true },
+        refresh_failed: { loaded: "12 December", notice: ["Couldn’t reload your list", "MyAnimeList isn’t responding, so these picks still use your list from 12 December. Try again in about 4 minutes."] },
+      };
+
+      let current = "results";
+      let tab = "picks";
+      function show() {
+        let name = location.hash.slice(1) || "results";
+        if (name !== "new" && !states[name]) {
+          if ($("heading").textContent) return; // A link within the page.
+          name = "results";
+        }
+        current = name === "new" ? "results" : name;
+        tab = name === "new" ? "new" : "picks";
+        render();
+        $("filters").close();
+        if (states[current].filters) $("filters").showModal();
+        scrollTo(0, 0);
+      }
+
+      function render() {
+        const name = current;
+        const s = states[name];
+        let shown = s.popular ? popularPicks : picks;
+        if (name === "narrow") shown = picks.filter((p) => p.facts.startsWith("Movie"));
+        if (name === "none") shown = [];
+        if (name === "hidden") shown = picks.filter((p) => p.title !== "Perfect Blue").concat(replacementPick);
+        $("heading").textContent = s.heading ?? "Your picks";
+        $("note").textContent = s.note ?? "";
+        $("note").hidden = !s.note;
+        $("loaded").textContent = s.loaded ?? "today";
+        $("list-line").hidden = $("bar").hidden = !!s.loading;
+        $("notice").hidden = !s.notice;
+        if (s.notice) $("notice").innerHTML = `<strong>${s.notice[0]}</strong>${s.notice[1]}`;
+        $("active").hidden = !s.active;
+        $("active").innerHTML = (s.active ?? [])
+          .map((f) => `<button class="active-filter" aria-label="Remove filter ${f}">${f}<svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m1 1 10 10M11 1 1 11" /></svg></button>`)
+          .join("");
+        const lists = {
+          picks: shown,
+          new: s.active ? [] : newPicks.map((p) => (s.popular ? { ...p, shares: undefined } : p)),
+        };
+        for (const [key, label] of [["picks", s.popular ? "Popular" : "For you"], ["new", "New"]]) {
+          $(`tab-${key}`).innerHTML = `${label} <span>${lists[key].length}</span>`;
+          $(`tab-${key}`).ariaSelected = String(key === tab);
+          $(`tab-${key}`).tabIndex = key === tab ? 0 : -1;
+        }
+        $("panel").setAttribute("aria-labelledby", `tab-${tab}`);
+        const tabNote = s.loading ? "" : !lists[tab].length ? "Nothing in this tab fits your filters. Try removing one." : tab === "new" && !s.popular ? "These are too new to have many ratings, so they’re matched on genre, studio and popularity." : "";
+        $("tab-note").textContent = tabNote;
+        $("tab-note").hidden = !tabNote;
+        $("picks").classList.toggle("waiting", !!s.loading);
+        $("picks").innerHTML = s.loading
+          ? Array.from({ length: 10 }, (_, n) => `<li class="pick" aria-hidden="true"><div class="poster" style="--n: ${n}"></div></li>`).join("")
+          : lists[tab].map(card).join("");
+        $("toast").hidden = !s.toast;
+      }
+
+      function openTab(key) {
+        tab = key;
+        render();
+        $(`tab-${key}`).focus({ preventScroll: true });
+        // From further down, go back to the start of the list.
+        if ($("panel").getBoundingClientRect().top < $("bar").offsetHeight) $("panel").scrollIntoView();
+      }
+      $("tab-picks").onclick = () => openTab("picks");
+      $("tab-new").onclick = () => openTab("new");
+      $("bar").onkeydown = (e) => {
+        if (e.target.role === "tab" && ["ArrowLeft", "ArrowRight"].includes(e.key)) openTab(tab === "picks" ? "new" : "picks");
+      };
+
+      for (const box of document.querySelectorAll("[data-radio]")) {
+        box.innerHTML = box.dataset.options
+          .split("|")
+          .map((o, i) => `<label class="option"><input type="radio" name="${box.dataset.radio}" ${i ? "" : "checked"} /><span>${o}</span></label>`)
+          .join("");
+      }
+      const common = ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery", "Psychological", "Romance", "School", "Sci-Fi", "Slice of Life", "Sports", "Supernatural"];
+      const addGenres = (list) => $("genres").insertAdjacentHTML("beforeend", list.map((g) => `<label class="option"><input type="checkbox" /><span>${g}</span></label>`).join(""));
+      addGenres(common);
+      $("all-genres").textContent = `Show all ${genres.length} genres`;
+      $("all-genres").onclick = () => {
+        const first = $("genres").children.length;
+        addGenres(genres.filter((g) => !common.includes(g)));
+        $("genres").children[first].querySelector("input").focus();
+        $("all-genres").hidden = true;
+      };
+      $("open-filters").onclick = () => $("filters").showModal();
+      $("close-filters").onclick = () => $("filters").close();
+      addEventListener("hashchange", show);
+      show();
+    </script>
+  </body>
+</html>
