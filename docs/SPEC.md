@@ -5,7 +5,7 @@ Numbers marked *start* are starting values to tune.
 
 ## Included
 
-- Enter a MAL username and get up to 20 picks, each with a reason naming up to two anime the visitor liked.
+- Enter a MAL username and get up to 20 picks, each with a reason naming up to two anime the visitor liked and counting the others behind it.
 - A separate "New" tab: up to 10 recent anime the ratings model doesn't cover.
 - Filters: genre, length, popularity, hide planned.
 - "Not interested", kept in the browser.
@@ -114,7 +114,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - Take the visitor's IP from the `X-Forwarded-For` header Caddy sets. The connection itself always comes from Caddy, so using that address would put all visitors under one limit. Don't publish the app's port.
 - Per-IP rate limit counters live in memory and are dropped after 10 minutes without use.
 - The browser keeps the username, list and "Not interested" choices for 30 days after the last refresh. "Delete my data" deletes them at once.
-- Next to the button: "By continuing, you agree to the privacy policy", with a link. Nothing is fetched before the button is pressed.
+- Next to the button: "By continuing you agree to the privacy policy", with a link. What is kept, where and for how long is explained in the policy, not on the home page. Nothing is fetched before the button is pressed.
 - Cover images load from MAL's CDN, so MAL sees visitors' IP addresses. The privacy policy must say so.
 
 ### MAL requests
@@ -137,7 +137,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 
 ### Model
 
-- Item-item collaborative filtering (EASE), as in `~/Projects/research-mal-assistant/probe/train.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason. The two anime named must come from different franchises. They can be a small part of the score, so the text must not suggest that the pick comes only from them or resembles them.
+- Item-item collaborative filtering (EASE), as in `~/Projects/research-mal-assistant/probe/train.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason. The two anime named must come from different franchises. They can be a small part of the score, so the reason also counts the other liked anime with a positive weight: "Because you liked A, B and 14 more", or "A and B" when there are no others.
 - For each liked anime, keep its 800 largest weights by absolute value, as 8-bit values (19 MB in total). Negative weights matter for accuracy. With 400 (9.5 MB) accuracy is about the same, but genre and popularity filters often leave fewer than 20 picks for short lists.
 - Measured on about 3,000 users left out of training, with a quarter of each user's ratings hidden. A favourite is a hidden anime scored above the average of the visible ratings, from a franchise with no visible rating. A user's result is `favourites in the top 20 / min(20, favourites)`; skip users with fewer than 2 favourites. The second column ranks and counts only anime outside the 500 most popular.
 

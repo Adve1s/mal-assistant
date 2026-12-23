@@ -83,7 +83,7 @@
         const link = `href="https://myanimelist.net/anime/${a.id}"`;
         const large = a.cover.replace(/(\.\w+)$/, "l$1");
         const reason = a.because
-          ? `Based on your whole list, most of all <b>${a.because[0]}</b> and <b>${a.because[1]}</b>`
+          ? `Because you liked <b>${a.because[0]}</b>, <b>${a.because[1]}</b> and ${a.others} more`
           : a.shares
             ? `Shares ${a.shares.map((g) => `<b>${g}</b>`).join(" and ")} with anime you liked`
             : "";
