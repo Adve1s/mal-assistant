@@ -1,0 +1,10 @@
+# Installed by deploy.sh into the Caddy that serves every app on the host (the `server` repo).
+# No `log` directive: it would write visitors' IP addresses past that Caddy's filters. scripts/check fails on one.
+tsugimi.adveis.dev {
+	# Until launch. The repo is public, so the hash is too: only a long random password is safe here.
+	@private not path /health /health/data
+	basic_auth @private {
+		tsugimi $2a$10$0cVkoEeioJHesPz55EzHv.0fVd3Crt0QgVOXM40dCIfOlO0BwN3aC
+	}
+	reverse_proxy mal-assistant-api:8080
+}

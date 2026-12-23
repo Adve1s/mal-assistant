@@ -159,7 +159,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - The deploy script installs the site file with `/opt/server/add-site mal-assistant`, which checks the full Caddy config and puts the previous file back if Caddy rejects it.
 - No `log` directive in the site file: it would bypass the filters that keep IP addresses out of Caddy's log.
 - Caddy logs failed requests without the reason, so the app has to log its own errors.
-- The owner deploys with a script: build on the PC, send over SSH, restart, check health.
+- The owner deploys with a script: build on the PC, send over SSH, restart, check health. The steps, and how to roll back, are in [DEPLOY.md](DEPLOY.md).
 - Until launch, Caddy asks for a password on everything except the health endpoints.
 
 ### Look
@@ -208,7 +208,6 @@ PR 11 can be done at any time before 12, and PR 6 at any time between 3 and 7.
 | Before PR | Task |
 |---|---|
 | 2 | Provide a Client ID, and a test account whose list can be switched to private. |
-| 5 | Choose the public name and subdomain, without "MAL" or "MyAnimeList" in either (API agreement, section 17). Add the DNS record as "DNS only" (grey cloud): behind Cloudflare's proxy, visitors would share its IP addresses and the per-IP limit. |
 | 15 | Set up forwarding for a contact address at `adveis.dev`. Approve the privacy policy. |
 
 ## Open risks

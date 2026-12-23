@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every check on every Go module and npm package in the repo.
+# Runs every check on every Go module and npm package in the repo, and on the Caddy site file.
 # scripts/check --fix formats the code first.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -52,6 +52,18 @@ go_own() {
   go "$@" "${own[@]}"
 }
 
+# The site file must not have a log directive: it would write visitors' IP addresses past
+# the filters in the host's Caddy. Quotes around it change nothing for Caddy.
+check_site_file() {
+  local found
+  found=$(grep -nE '^[[:space:]]*["`]?log["`]?([[:space:]]|$)' mal-assistant.caddy)
+  case $? in
+    0) echo "mal-assistant.caddy has a log directive: $found"; return 1 ;;
+    1) ;;
+    *) return 1 ;; # The file can't be read.
+  esac
+}
+
 mapfile -t go_modules < <(dirs_with go.mod)
 mapfile -t npm_packages < <(dirs_with package.json)
 
@@ -68,6 +80,8 @@ for dir in "${npm_packages[@]}"; do
     run "$dir" npm run --silent "$script"
   done
 done
+
+run deploy check_site_file
 
 if [ $((${#go_modules[@]} + ${#npm_packages[@]})) -eq 0 ]; then
   echo "Nothing to check: no go.mod or package.json yet."
