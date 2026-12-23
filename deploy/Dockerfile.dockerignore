@@ -1,0 +1,4 @@
+# Only what the Dockerfile copies, so secrets and local files never reach the build.
+*
+!server
+**/.env*
