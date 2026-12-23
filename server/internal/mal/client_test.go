@@ -543,9 +543,12 @@ func TestTimeoutReplacesConnection(t *testing.T) {
 	defer server.Close()
 
 	c := New(slog.New(slog.DiscardHandler), server.URL, maltest.ClientID)
-	c.http.Transport.(*http.Transport).TLSClientConfig = &tls.Config{
-		RootCAs: server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs,
+	transport := c.http.Transport.(*http.Transport)
+	if transport.TLSClientConfig == nil {
+		transport.TLSClientConfig = &tls.Config{}
 	}
+	// Only trusts the test server. The other settings decide the HTTP version, so keep them.
+	transport.TLSClientConfig.RootCAs = server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
 	send := func(hangs bool) (address string, err error) {
 		hang <- hangs
 		timeout := 10 * time.Second
@@ -555,7 +558,11 @@ func TestTimeoutReplacesConnection(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), timeout)
 		defer cancel()
 		_, _, err = c.send(t.Context(), ctx, "/", nil)
-		return <-addresses, err
+		select {
+		case address = <-addresses:
+		default: // The request never reached the server.
+		}
+		return address, err
 	}
 
 	first, err := send(false)

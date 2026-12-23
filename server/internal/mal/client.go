@@ -54,8 +54,8 @@ type Client struct {
 func New(log *slog.Logger, baseURL, clientID string) *Client {
 	// HTTP/1 closes a connection when a request on it times out. HTTP/2 would keep using
 	// it, so after a network failure every request could time out for many minutes.
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Protocols = new(http.Protocols)
+	// Not a clone of http.DefaultTransport, which would still offer HTTP/2 to the server.
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, Protocols: new(http.Protocols)}
 	transport.Protocols.SetHTTP1(true)
 	return &Client{
 		log: log,
