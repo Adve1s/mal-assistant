@@ -11,6 +11,9 @@ case "${1:-}" in
   *) echo "usage: scripts/check [--fix]" >&2; exit 2 ;;
 esac
 
+# Without git the file lists below would be empty and the check would pass.
+git ls-files >/dev/null || exit 1
+
 failed=()
 
 # run <directory> <command...>: run in that directory and remember failures.
@@ -26,20 +29,37 @@ dirs_with() {
     while IFS= read -r f; do [ -f "$f" ] && dirname "$f"; done
 }
 
+# run_gofmt <flag>: gofmt the module's own files, not ones git ignores.
+run_gofmt() {
+  local f files=()
+  while IFS= read -r -d '' f; do
+    [ -f "$f" ] && files+=("$f")
+  done < <(git ls-files -zco --exclude-standard -- '*.go')
+  [ ${#files[@]} -eq 0 ] || gofmt "$1" "${files[@]}"
+}
+
 check_gofmt() {
   local out
-  out=$(gofmt -l .) || return 1
+  out=$(run_gofmt -l) || return 1
   [ -z "$out" ] || { echo "not formatted:"; echo "$out"; return 1; }
+}
+
+# go_own <go arguments>: run on every package outside node_modules.
+go_own() {
+  local all own
+  all=$(go list -e ./...) || return 1
+  mapfile -t own < <(grep -v /node_modules/ <<<"$all")
+  go "$@" "${own[@]}"
 }
 
 mapfile -t go_modules < <(dirs_with go.mod)
 mapfile -t npm_packages < <(dirs_with package.json)
 
 for dir in "${go_modules[@]}"; do
-  $fix && run "$dir" gofmt -w .
+  $fix && run "$dir" run_gofmt -w
   run "$dir" check_gofmt
-  run "$dir" go vet ./...
-  run "$dir" go test -race ./...
+  run "$dir" go_own vet
+  run "$dir" go_own test -race
 done
 
 for dir in "${npm_packages[@]}"; do
