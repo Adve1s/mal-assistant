@@ -132,7 +132,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - SQLite holds the catalogue, relations and job progress, all of which can be fetched again from MAL. No backups, but keep it on a named Docker volume: without the relations, which take 2 days to fetch, nothing can be recommended.
 - Requests are served from an in-memory copy, swapped in whole after each refresh.
 - Catalogue refresh: daily, about 62 requests, with `nsfw=true`; otherwise entries marked `gray` may be missing.
-- Relations: one request per anime, most popular first, for the recommendable types with a MAL score (about 17,000, so 2 days at 10 seconds each). Then new anime first, unfinished ones weekly and the rest about every 90 days.
+- Relations: one request per anime, most popular first, for the recommendable types with a MAL score (about 17,000, so 2 days at 10 seconds each). Then new anime first, unfinished ones weekly and the rest about every 90 days, spread out so that they don't come due together.
 - Jobs continue where they stopped after a restart. A failed or partial refresh keeps the previous data.
 
 ### Model

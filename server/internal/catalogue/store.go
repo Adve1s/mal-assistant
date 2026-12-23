@@ -67,9 +67,14 @@ const (
 	// maxStagedAge is when an unfinished refresh starts over instead of going on.
 	maxStagedAge = 24 * time.Hour
 
-	unfinishedMaxAge = 7 * 24 * time.Hour  // Relations of anime that are airing or upcoming.
-	finishedMaxAge   = 90 * 24 * time.Hour // Relations of all others.
-	retryRelations   = 1 * time.Hour       // After a failure.
+	unfinishedMaxAge = 7 * 24 * time.Hour // Relations of anime that are airing or upcoming.
+
+	// Relations of all others. Each anime has its own fixed age in this range, chosen by
+	// its ID. The first load fetches them all within 2 days, and with one age for all
+	// they would come due together every time.
+	finishedMinAge = 60 * 24 * time.Hour
+	finishedMaxAge = 120 * 24 * time.Hour
+	retryRelations = 1 * time.Hour // After a failure.
 )
 
 // errShrunk protects the catalogue from a MAL answer that ends too early.
@@ -236,10 +241,11 @@ func (s *store) nextRelations(ctx context.Context, now time.Time) (animeID int, 
 		SELECT id FROM anime LEFT JOIN relation_fetches ON anime_id = id
 		WHERE type IN ('tv', 'ona', 'ova', 'movie', 'special', 'tv_special') AND score > 0
 			AND (failed_at IS NULL OR failed_at <= ?)
-			AND (fetched_at IS NULL OR fetched_at <= iif(status = 'finished_airing', ?, ?))
+			AND (fetched_at IS NULL OR fetched_at <= iif(status = 'finished_airing', ? - id % ? * 86400, ?))
 		ORDER BY fetched_at IS NOT NULL, status = 'finished_airing' AND fetched_at IS NOT NULL, popularity
 		LIMIT 1`,
-		now.Add(-retryRelations).Unix(), now.Add(-finishedMaxAge).Unix(), now.Add(-unfinishedMaxAge).Unix(),
+		now.Add(-retryRelations).Unix(), now.Add(-finishedMinAge).Unix(), int((finishedMaxAge-finishedMinAge)/(24*time.Hour))+1,
+		now.Add(-unfinishedMaxAge).Unix(),
 	).Scan(&animeID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil

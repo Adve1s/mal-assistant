@@ -349,6 +349,59 @@ func TestRelationsOrderAndAge(t *testing.T) {
 	})
 }
 
+// All relations are first fetched on the same day. Later fetches must not be.
+func TestFinishedRelationsAreSpreadOut(t *testing.T) {
+	t.Parallel()
+	s, err := openStore(t.Context(), dbPath(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.db.Close()
+	const count = 122 // 2 for each of the 61 possible ages.
+	var ids []int
+	for id := range count {
+		ids = append(ids, id+1)
+	}
+	start := time.Now()
+	if err := errors.Join(s.stagePage(t.Context(), start, 0, tv(ids...)), s.finishRefresh(t.Context(), start)); err != nil {
+		t.Fatal(err)
+	}
+
+	total := 0
+	for day := range 121 {
+		now, fetched := start.Add(time.Duration(day)*24*time.Hour), 0
+		for {
+			id, found, err := s.nextRelations(t.Context(), now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !found {
+				break
+			}
+			if err := s.saveRelations(t.Context(), now, id, nil); err != nil {
+				t.Fatal(err)
+			}
+			fetched++
+		}
+		want := 2
+		switch {
+		case day == 0:
+			want = count
+		case day < 60:
+			want = 0
+		case day == 120:
+			want = 4 // Those with the longest age, and again those with the shortest.
+		}
+		if fetched != want {
+			t.Errorf("day %d: %d fetched, want %d", day, fetched, want)
+		}
+		total += fetched
+	}
+	if total != 2*count+2 {
+		t.Errorf("%d fetched in total, want %d", total, 2*count+2)
+	}
+}
+
 func TestFailedRelations(t *testing.T) {
 	t.Parallel()
 	failures := map[string]struct {
