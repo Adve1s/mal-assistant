@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Runs every check on every Go module and npm package in the repo.
+# scripts/check --fix formats the code first.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+fix=false
+case "${1:-}" in
+  "") ;;
+  --fix) fix=true ;;
+  *) echo "usage: scripts/check [--fix]" >&2; exit 2 ;;
+esac
+
+failed=()
+
+# run <directory> <command...>: run in that directory and remember failures.
+run() {
+  local dir=$1; shift
+  echo "==> $dir: $*"
+  (cd "$dir" && "$@") || failed+=("$dir: $*")
+}
+
+# Directories holding the given file, skipping anything git ignores.
+dirs_with() {
+  git ls-files -co --exclude-standard -- "$1" "**/$1" | sort -u |
+    while IFS= read -r f; do [ -f "$f" ] && dirname "$f"; done
+}
+
+check_gofmt() {
+  local out
+  out=$(gofmt -l .) || return 1
+  [ -z "$out" ] || { echo "not formatted:"; echo "$out"; return 1; }
+}
+
+mapfile -t go_modules < <(dirs_with go.mod)
+mapfile -t npm_packages < <(dirs_with package.json)
+
+for dir in "${go_modules[@]}"; do
+  $fix && run "$dir" gofmt -w .
+  run "$dir" check_gofmt
+  run "$dir" go vet ./...
+  run "$dir" go test -race ./...
+done
+
+for dir in "${npm_packages[@]}"; do
+  $fix && run "$dir" npm run --silent format
+  for script in lint check test; do
+    run "$dir" npm run --silent "$script"
+  done
+done
+
+if [ $((${#go_modules[@]} + ${#npm_packages[@]})) -eq 0 ]; then
+  echo "Nothing to check: no go.mod or package.json yet."
+elif [ ${#failed[@]} -gt 0 ]; then
+  printf '\nFAILED:\n'
+  printf '  %s\n' "${failed[@]}"
+  exit 1
+else
+  printf '\nAll checks passed.\n'
+fi
