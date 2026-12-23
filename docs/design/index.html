@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Tsugimi mock-ups</title>
+    <style>
+      body {
+        margin: 24px;
+        background: #d9d4d8;
+        color: #211c22;
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 18px;
+        margin-block: 12px 24px;
+      }
+      a {
+        color: inherit;
+      }
+      a[aria-current] {
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .frames {
+        display: flex;
+        gap: 24px;
+        align-items: flex-start;
+      }
+      iframe {
+        flex: none;
+        height: 844px;
+        border: 0;
+        background: #211c22;
+      }
+    </style>
+  </head>
+  <body>
+    <strong>Tsugimi mock-ups</strong>, phone and desktop
+    <nav></nav>
+    <div class="frames">
+      <iframe title="Phone" style="width: 390px"></iframe>
+      <iframe title="Desktop" style="width: 1280px"></iframe>
+    </div>
+    <script>
+      const screens = {
+        Home: "home.html",
+        "User not found": "home.html#user_not_found",
+        "Private list": "home.html#list_private",
+        "Empty list": "home.html#list_empty",
+        "MAL unavailable": "home.html#mal_unavailable",
+        Busy: "home.html#busy",
+        "Too many requests": "home.html#rate_limited",
+        "Bad username": "home.html#bad_request",
+        Offline: "home.html#offline",
+        Loading: "results.html#loading",
+        Results: "results.html#results",
+        "5-19 liked": "results.html#few",
+        "0-4 liked": "results.html#popular",
+        "Filters open": "results.html#filters",
+        "Few matches": "results.html#narrow",
+        "No matches": "results.html#none",
+        "After Not interested": "results.html#hidden",
+        "Refresh failed": "results.html#refresh_failed",
+      };
+      const nav = document.querySelector("nav");
+      for (const [name, url] of Object.entries(screens)) {
+        const link = nav.appendChild(document.createElement("a"));
+        link.href = url;
+        link.textContent = name;
+        link.onclick = (e) => {
+          e.preventDefault();
+          for (const a of nav.children) a.toggleAttribute("aria-current", a === link);
+          // A new frame each time, because a changed hash alone doesn't reload.
+          for (const f of document.querySelectorAll("iframe")) {
+            const fresh = f.cloneNode();
+            fresh.src = url;
+            f.replaceWith(fresh);
+          }
+        };
+      }
+      nav.firstChild.click();
+    </script>
+  </body>
+</html>

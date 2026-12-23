@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Your picks - Tsugimi</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top wrap"><a class="wordmark" href="home.html">Tsugimi</a></header>
+    <main class="wrap">
+      <div class="results-head">
+        <h1 id="heading" aria-live="polite"></h1>
+        <p id="note"></p>
+        <div class="list-line muted" id="list-line">
+          <span>From mossy_kettle’s list, loaded today</span>
+          <button class="quiet">Refresh list</button>
+          <a class="quiet" href="home.html">Change username</a>
+        </div>
+      </div>
+      <div class="notice" id="notice" role="alert" hidden></div>
+      <div class="bar" id="bar">
+        <button class="secondary" id="open-filters">Filters</button>
+        <span id="active" style="display: contents"></span>
+        <a class="jump" id="jump" href="#new">New anime</a>
+      </div>
+      <ol class="picks" id="picks"></ol>
+      <section id="new-section">
+        <div class="new-head" id="new">
+          <h2>New anime</h2>
+          <p id="new-note"></p>
+        </div>
+        <ol class="picks" id="new-picks"></ol>
+      </section>
+    </main>
+
+    <dialog id="filters" aria-labelledby="filters-title">
+      <div class="scroll">
+        <h2 id="filters-title" tabindex="-1" autofocus>Filters</h2>
+        <fieldset>
+          <legend>Length</legend>
+          <div class="options" data-radio="length" data-options="Any|Movie|Up to 14 episodes|15 or more episodes"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Popularity</legend>
+          <div class="options" data-radio="popularity" data-options="Any|Well-known|Lesser-known|Hidden gems"></div>
+        </fieldset>
+        <label class="check"><input type="checkbox" /> Hide anime on my plan-to-watch list</label>
+        <fieldset>
+          <legend>Genres, any of these</legend>
+          <div class="options" id="genres"></div>
+          <button class="quiet" id="all-genres"></button>
+        </fieldset>
+      </div>
+      <div class="done">
+        <button class="secondary">Clear</button>
+        <button class="primary" id="close-filters">Show picks</button>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" hidden>
+      <span>Perfect Blue is hidden. Similar anime will rank lower.</span>
+      <button class="quiet">Undo</button>
+    </div>
+
+    <footer>
+      <div class="wrap">
+        <p class="muted">
+          Anime data from <a href="https://myanimelist.net">MyAnimeList</a>. Tsugimi is not affiliated
+          with or endorsed by MyAnimeList.
+        </p>
+        <button class="quiet">Forget me</button>
+        <a href="#privacy">Privacy policy</a>
+        <a href="#report">Report a problem</a>
+      </div>
+    </footer>
+
+    <script src="sample-data.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const base = "https://cdn.myanimelist.net/images/anime/";
+
+      function card(a) {
+        const link = `href="https://myanimelist.net/anime/${a.id}"`;
+        const large = a.cover.replace(/(\.\w+)$/, "l$1");
+        const reason = a.because
+          ? `Because you liked <b>${a.because[0]}</b> and <b>${a.because[1]}</b>`
+          : a.shares
+            ? `Shares ${a.shares.map((g) => `<b>${g}</b>`).join(" and ")} with anime you liked`
+            : "";
+        return `<li class="pick">
+          <a class="poster" ${link} tabindex="-1" aria-hidden="true"><img alt="" loading="lazy"
+            srcset="${base}${a.cover} 225w, ${base}${large} 425w"
+            sizes="(min-width: 640px) 230px, 40vw" src="${base}${a.cover}" /></a>
+          <div class="text">
+            <h3><a ${link}>${a.title}</a></h3>
+            ${a.malTitle ? `<p class="mal-title">${a.malTitle}</p>` : ""}
+            <p class="facts">${a.facts}</p>
+            ${a.planned ? `<p class="planned">On your plan-to-watch list</p>` : ""}
+            ${reason ? `<p class="reason">${reason}</p>` : ""}
+            <button class="quiet dismiss" aria-label="Not interested in ${a.title}">Not interested</button>
+          </div>
+        </li>`;
+      }
+
+      // results.html#few and so on show each state.
+      const states = {
+        loading: { heading: "Reading your list", note: "This takes a few seconds, or up to 20 when the site is busy.", loading: true },
+        results: {},
+        few: { note: "Your list is still short. The more anime you rate, the better the picks fit." },
+        popular: { heading: "Popular anime to start with", note: "These aren’t personal yet. With at least 5 anime you liked on your list, the picks will be based on your taste.", popular: true },
+        narrow: { heading: "5 anime to watch next", note: "Only 5 match these filters. Remove one to see more.", active: ["Movie", "Award Winning"] },
+        none: { heading: "Nothing matches these filters", note: "Remove a filter to see your picks again.", active: ["Hidden gems", "Racing"] },
+        filters: { filters: true },
+        hidden: { toast: true },
+        refresh_failed: { notice: ["Couldn’t refresh your list", "MyAnimeList isn’t answering. These picks use the list from 12 December. Try again in about 4 minutes."] },
+      };
+
+      function show() {
+        const name = location.hash.slice(1) || "results";
+        const s = states[name];
+        if (!s) return; // A link within the page.
+        let shown = s.popular ? popularPicks : picks;
+        if (name === "narrow") shown = picks.filter((p) => p.facts.startsWith("Movie"));
+        if (name === "none") shown = [];
+        if (name === "hidden") shown = picks.filter((p) => p.title !== "Perfect Blue");
+        $("heading").textContent = s.heading ?? "20 anime to watch next";
+        $("note").textContent = s.note ?? "";
+        $("note").hidden = !s.note;
+        $("list-line").hidden = $("bar").hidden = !!s.loading;
+        $("new-section").hidden = $("jump").hidden = !!(s.loading || s.active);
+        $("notice").hidden = !s.notice;
+        if (s.notice) $("notice").innerHTML = `<strong>${s.notice[0]}</strong>${s.notice[1]}`;
+        $("active").innerHTML = (s.active ?? [])
+          .map((f) => `<button class="active-filter" aria-label="Remove filter ${f}">${f}<svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m1 1 10 10M11 1 1 11" /></svg></button>`)
+          .join("");
+        $("picks").classList.toggle("waiting", !!s.loading);
+        $("picks").style.marginTop = s.loading ? "28px" : "";
+        $("picks").innerHTML = s.loading
+          ? Array.from({ length: 10 }, (_, n) => `<li class="pick" aria-hidden="true"><div class="poster" style="--n: ${n}"></div></li>`).join("")
+          : shown.map(card).join("");
+        $("new-note").textContent = s.popular
+          ? "Out since 2025, popular and well rated."
+          : "Out since 2025. Too recent to know who likes them, so these are matched by genre, studio and popularity.";
+        $("new-picks").innerHTML = newPicks.map((p) => card(s.popular ? { ...p, shares: undefined } : p)).join("");
+        $("toast").hidden = !s.toast;
+        $("filters").close();
+        if (s.filters) $("filters").showModal();
+        scrollTo(0, 0);
+      }
+
+      for (const box of document.querySelectorAll("[data-radio]")) {
+        box.innerHTML = box.dataset.options
+          .split("|")
+          .map((o, i) => `<label class="option"><input type="radio" name="${box.dataset.radio}" ${i ? "" : "checked"} /><span>${o}</span></label>`)
+          .join("");
+      }
+      const common = ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery", "Psychological", "Romance", "School", "Sci-Fi", "Slice of Life", "Sports", "Supernatural"];
+      const showGenres = (list) => ($("genres").innerHTML = list.map((g) => `<label class="option"><input type="checkbox" /><span>${g}</span></label>`).join(""));
+      showGenres(common);
+      $("all-genres").textContent = `Show all ${genres.length} genres`;
+      $("all-genres").onclick = () => {
+        showGenres(genres);
+        $("all-genres").hidden = true;
+      };
+      $("open-filters").onclick = () => $("filters").showModal();
+      $("close-filters").onclick = () => $("filters").close();
+      addEventListener("hashchange", show);
+      show();
+    </script>
+  </body>
+</html>

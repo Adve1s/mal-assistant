@@ -166,6 +166,11 @@ All under `/api/v1`, JSON, usable by a future Android app.
 
 Dark and poster-led: cover art carries the colour on a quiet background. Designed for phones first. It must not look like MAL or suggest that MAL endorses it.
 
+The mock-ups are in [design/](design/): open `design/index.html` in a browser to see every screen and message, phone and desktop. `style.css`, the fonts, the home page artwork and the message texts can be reused; the scripts only fake the states.
+
+- The home page shows its own artwork, never MAL covers, because nothing is fetched before the button is pressed.
+- Fonts are served by the site, not by Google. The files are cut down to Latin, common symbols and 次, "next"; other characters use the visitor's system font.
+
 ## How we know it works
 
 | Part | Check |
