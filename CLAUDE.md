@@ -14,4 +14,3 @@
 - After creating a PR, run the `code-review` and `security-review` skills on it before handing it over.
 - Check review findings against the code before fixing them. Say which you rejected and why.
 - One reviewable change per branch. The owner merges.
-- When handing over Go code, explain choices that would surprise a C# developer.
