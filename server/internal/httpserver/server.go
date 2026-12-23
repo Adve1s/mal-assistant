@@ -11,9 +11,18 @@ import (
 )
 
 // New returns a server that is ready to Serve. website is the static site's root.
-func New(logger *slog.Logger, website fs.FS) *http.Server {
+// dataHealth returns why the anime data is out of date, or nil. Its error is shown to
+// anyone who asks.
+func New(logger *slog.Logger, website fs.FS, dataHealth func() error) *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health)
+	mux.HandleFunc("GET /health/data", func(w http.ResponseWriter, r *http.Request) {
+		if err := dataHealth(); err != nil {
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+			return
+		}
+		health(w, r)
+	})
 	mux.Handle("GET /", http.FileServerFS(website))
 
 	return &http.Server{

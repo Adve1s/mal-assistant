@@ -13,7 +13,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
 	"github.com/Adve1s/mal-assistant/server/internal/httpserver"
+	"github.com/Adve1s/mal-assistant/server/internal/mal"
 	"github.com/Adve1s/mal-assistant/server/internal/website"
 )
 
@@ -29,6 +31,21 @@ func main() {
 	}
 }
 
+// runUntilStopped starts job in its own goroutine. The returned function stops it and
+// waits until it has returned.
+func runUntilStopped(ctx context.Context, job func(context.Context)) (stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		job(ctx)
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
 // run serves until the process is told to stop, then lets open requests finish.
 func run(log *slog.Logger) error {
 	// Docker stops containers with SIGTERM; Ctrl+C sends SIGINT.
@@ -40,13 +57,25 @@ func run(log *slog.Logger) error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
+	// Deferred calls run last to first: the jobs stop, then the MAL client they use, and
+	// then the database closes.
+	client := mal.New(log, mal.BaseURL, cfg.malClientID)
+	anime, err := catalogue.Open(ctx, log, client, cfg.databasePath)
+	if err != nil {
+		return err
+	}
+	defer anime.Close()
+	// Not from ctx, which ends while open requests may still need the client.
+	defer runUntilStopped(context.Background(), client.Run)()
+
 	listener, err := net.Listen("tcp", cfg.listenAddr)
 	if err != nil {
 		return err
 	}
 	log.Info("listening", "address", listener.Addr().String())
 
-	server := httpserver.New(log, website.Files())
+	server := httpserver.New(log, website.Files(), anime.Health)
+	defer runUntilStopped(ctx, anime.Run)()
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
 

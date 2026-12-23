@@ -526,3 +526,41 @@ func TestRunStopsDuringRequest(t *testing.T) {
 		}
 	})
 }
+
+// deadConnection stands for a connection that stopped working without being closed.
+type deadConnection struct {
+	http.RoundTripper
+	dead atomic.Bool
+}
+
+func (d *deadConnection) RoundTrip(r *http.Request) (*http.Response, error) {
+	if d.dead.Load() {
+		<-r.Context().Done()
+		return nil, r.Context().Err()
+	}
+	return d.RoundTripper.RoundTrip(r)
+}
+
+func (d *deadConnection) CloseIdleConnections() { d.dead.Store(false) }
+
+func TestDeadConnectionIsReplaced(t *testing.T) {
+	run(t, func(t *testing.T, f fixture) {
+		connection := &deadConnection{RoundTripper: f.http.Transport}
+		connection.dead.Store(true)
+		f.http.Transport = connection
+		assertUnavailable(t, f.list(t), retryAfterFailure)
+		if err := f.list(t); err != nil {
+			t.Errorf("next request: %v", err)
+		}
+
+		// The same for a probe: the first one finds the connection dead.
+		f.mal.Override(maltest.Answer(429, ""))
+		assertUnavailable(t, f.list(t), firstProbe+resumeMargin)
+		f.mal.Override(nil)
+		connection.dead.Store(true)
+		time.Sleep(10 * time.Minute)
+		if err := f.list(t); err != nil {
+			t.Errorf("after the second probe: %v", err)
+		}
+	})
+}

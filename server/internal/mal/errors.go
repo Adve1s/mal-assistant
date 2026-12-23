@@ -11,6 +11,8 @@ import (
 var (
 	ErrUserNotFound = errors.New("MAL user not found")
 	ErrListPrivate  = errors.New("MAL list is private")
+	// ErrAnimeNotFound means MAL has deleted the anime, or never had it.
+	ErrAnimeNotFound = errors.New("anime not found on MAL")
 
 	// errNotFound is any 404. Callers turn it into an error that says what is missing.
 	errNotFound = errors.New("not found on MAL")

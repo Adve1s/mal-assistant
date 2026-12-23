@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 )
 
@@ -41,6 +42,7 @@ type Client struct {
 	baseURL  string
 	clientID string
 	queue    *queue
+	failures failures
 
 	// Used only by Run, so they need no lock.
 	lastStart      time.Time
@@ -116,6 +118,11 @@ func (c *Client) get(ctx context.Context, p priority, path string, query url.Val
 // answer sends j and decides what the response means, for j and for later calls.
 func (c *Client) answer(ctx context.Context, j *job) ([]byte, error) {
 	status, body, err := c.send(ctx, j.ctx, j.path, j.query)
+	if j.ctx.Err() == nil && ctx.Err() == nil {
+		// Only what MAL sends for a request it accepted counts as working.
+		c.failures.record(err == nil && (status == http.StatusOK || status == http.StatusNotFound ||
+			status == http.StatusForbidden && isPrivateList(body)))
+	}
 	if status == http.StatusTooManyRequests {
 		// A block even if the body was cut off or the visitor has left.
 		c.log.Warn("MAL refused a request", "status", status)
@@ -131,6 +138,7 @@ func (c *Client) answer(ctx context.Context, j *job) ([]byte, error) {
 		}
 	}
 	if err != nil || status == http.StatusGatewayTimeout {
+		c.dropConnection()
 		c.noAnswers++
 		c.log.Warn("no answer from MAL", "in_a_row", c.noAnswers)
 		if c.noAnswers >= maxNoAnswers {
@@ -192,6 +200,39 @@ func (c *Client) send(runCtx, callerCtx context.Context, path string, query url.
 	return res.StatusCode, body, nil
 }
 
+// dropConnection makes the next request open a new connection. After a network failure
+// the old one can be dead without Go noticing, and then every request on it times out
+// for many minutes, probes included.
+func (c *Client) dropConnection() { c.http.CloseIdleConnections() }
+
+// FailingFor returns how long every call to MAL has failed: the time from the first
+// failure since the last success to the latest one. It doesn't grow while there is no
+// reason to call MAL.
+func (c *Client) FailingFor() time.Duration {
+	c.failures.mu.Lock()
+	defer c.failures.mu.Unlock()
+	return c.failures.latest.Sub(c.failures.first)
+}
+
+// failures remembers the calls that failed since the last success.
+type failures struct {
+	mu            sync.Mutex
+	first, latest time.Time // Both zero after a success.
+}
+
+func (f *failures) record(ok bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if ok {
+		f.first, f.latest = time.Time{}, time.Time{}
+		return
+	}
+	f.latest = time.Now()
+	if f.first.IsZero() {
+		f.first = f.latest
+	}
+}
+
 // stopCalls fails everything that waits and makes Run probe until MAL answers again.
 func (c *Client) stopCalls() error {
 	c.probeDelay = firstProbe
@@ -211,7 +252,14 @@ func (c *Client) catalogueAnswers(ctx context.Context) (status int, ok bool) {
 		"ranking_type": {"bypopularity"},
 		"limit":        {"1"},
 	})
-	return status, err == nil && status == http.StatusOK
+	if err != nil {
+		c.dropConnection()
+	}
+	ok = err == nil && status == http.StatusOK
+	if ctx.Err() == nil {
+		c.failures.record(ok)
+	}
+	return status, ok
 }
 
 // probe allows calls again if MAL answers, and otherwise waits longer.
