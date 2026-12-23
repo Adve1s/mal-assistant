@@ -69,7 +69,8 @@ func TestRelations(t *testing.T) {
 }
 
 func TestCatalogueUnknownFormat(t *testing.T) {
-	for _, body := range []string{"", "{}", `{"data":"x"}`, `{"data":[{"node":{}}]}`, `{"id":1}`} {
+	for _, body := range []string{"", "{}", `{"data":"x"}`, `{"data":[{"node":{}}]}`, `{"id":1}`,
+		`{"related_anime":[{"node":{},"relation_type":"sequel"}]}`, `{"related_anime":[{"node":{"id":2}}]}`} {
 		run(t, func(t *testing.T, f fixture) {
 			f.mal.Override(maltest.Answer(200, body))
 			_, _, err := f.CataloguePage(t.Context(), 0)

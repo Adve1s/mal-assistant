@@ -3,6 +3,7 @@ package mal
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -527,40 +528,46 @@ func TestRunStopsDuringRequest(t *testing.T) {
 	})
 }
 
-// deadConnection stands for a connection that stopped working without being closed.
-type deadConnection struct {
-	http.RoundTripper
-	dead atomic.Bool
-}
+// Uses a real network connection, unlike the tests above, and a server that prefers HTTP/2.
+func TestTimeoutReplacesConnection(t *testing.T) {
+	addresses := make(chan string, 3)
+	hang := make(chan bool, 3)
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		addresses <- r.RemoteAddr
+		if <-hang {
+			maltest.Hang(w, r)
+		}
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
 
-func (d *deadConnection) RoundTrip(r *http.Request) (*http.Response, error) {
-	if d.dead.Load() {
-		<-r.Context().Done()
-		return nil, r.Context().Err()
+	c := New(slog.New(slog.DiscardHandler), server.URL, maltest.ClientID)
+	c.http.Transport.(*http.Transport).TLSClientConfig = &tls.Config{
+		RootCAs: server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs,
 	}
-	return d.RoundTripper.RoundTrip(r)
-}
-
-func (d *deadConnection) CloseIdleConnections() { d.dead.Store(false) }
-
-func TestDeadConnectionIsReplaced(t *testing.T) {
-	run(t, func(t *testing.T, f fixture) {
-		connection := &deadConnection{RoundTripper: f.http.Transport}
-		connection.dead.Store(true)
-		f.http.Transport = connection
-		assertUnavailable(t, f.list(t), retryAfterFailure)
-		if err := f.list(t); err != nil {
-			t.Errorf("next request: %v", err)
+	send := func(hangs bool) (address string, err error) {
+		hang <- hangs
+		timeout := 10 * time.Second
+		if hangs {
+			timeout = 200 * time.Millisecond
 		}
+		ctx, cancel := context.WithTimeout(t.Context(), timeout)
+		defer cancel()
+		_, _, err = c.send(t.Context(), ctx, "/", nil)
+		return <-addresses, err
+	}
 
-		// The same for a probe: the first one finds the connection dead.
-		f.mal.Override(maltest.Answer(429, ""))
-		assertUnavailable(t, f.list(t), firstProbe+resumeMargin)
-		f.mal.Override(nil)
-		connection.dead.Store(true)
-		time.Sleep(10 * time.Minute)
-		if err := f.list(t); err != nil {
-			t.Errorf("after the second probe: %v", err)
-		}
-	})
+	first, err := send(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := send(true)
+	if err == nil || second != first {
+		t.Fatalf("second request: error = %v, addresses %s and %s, want a timeout on the same connection", err, first, second)
+	}
+	third, err := send(false)
+	if err != nil || third == second {
+		t.Errorf("third request: error = %v, same connection = %v, want a new one", err, third == second)
+	}
 }

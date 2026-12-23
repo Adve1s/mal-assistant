@@ -105,6 +105,9 @@ func (c *Client) Relations(ctx context.Context, animeID int) ([]Relation, error)
 	}
 	relations := []Relation{}
 	for _, r := range answer.RelatedAnime {
+		if r.Node.ID == 0 || r.RelationType == "" {
+			return nil, c.unknownFormat("anime")
+		}
 		relations = append(relations, Relation{r.Node.ID, r.RelationType})
 	}
 	return relations, nil

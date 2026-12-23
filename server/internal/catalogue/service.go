@@ -39,8 +39,8 @@ type Service struct {
 
 	// Used only by Run, so they need no lock.
 	nextRefresh      time.Time
-	refreshFailures  int // In a row, like the one below.
-	relationFailures int
+	refreshFailures  int // Since the last finished refresh.
+	relationFailures int // In a row.
 }
 
 // Open reads the catalogue from the database file, which it creates if needed.
@@ -99,7 +99,6 @@ func (s *Service) step(ctx context.Context) time.Duration {
 	if !time.Now().Before(s.nextRefresh) {
 		err := s.refreshPage(ctx)
 		if err == nil {
-			s.refreshFailures = 0
 			return 0
 		}
 		if ctx.Err() != nil {
@@ -155,6 +154,7 @@ func (s *Service) refreshPage(ctx context.Context) error {
 		return err
 	}
 	s.nextRefresh = now.Add(refreshInterval)
+	s.refreshFailures = 0 // Not after each page, or a refresh rejected at the end would restart every minute.
 	s.log.Info("catalogue refreshed", "anime", len(s.Current().Anime))
 	return nil
 }

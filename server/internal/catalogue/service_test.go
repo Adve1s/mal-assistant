@@ -194,6 +194,31 @@ func TestOldPartialRefreshStartsOver(t *testing.T) {
 	})
 }
 
+// The server can stop between staging the last page and finishing the refresh. MAL then
+// answers the request past the end with an empty page.
+func TestRefreshFinishesFromStagedPages(t *testing.T) {
+	t.Parallel()
+	path := dbPath(t)
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeMAL{anime: music(600)}
+		s, err := Open(t.Context(), slog.New(slog.DiscardHandler), f, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for offset, page := range map[int][]mal.Anime{0: f.anime[:500], 500: f.anime[500:]} {
+			if err := s.store.stagePage(t.Context(), time.Now(), offset, page); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s.Close()
+		s = runFor(t, f, path, time.Minute)
+		assertRequests(t, f, "page 1000")
+		if n := len(s.Current().Anime); n != 600 {
+			t.Errorf("%d anime, want 600", n)
+		}
+	})
+}
+
 func TestRelationsResumeAfterRestart(t *testing.T) {
 	t.Parallel()
 	path := dbPath(t)
@@ -253,8 +278,11 @@ func TestShrunkRefreshIsRejected(t *testing.T) {
 		f := &fakeMAL{anime: music(1200)}
 		runFor(t, f, path, time.Hour)
 		for _, broken := range []int{0, 500} {
-			f.anime = music(broken)
+			f.anime, f.requests = music(broken), nil
 			s := runFor(t, f, path, 25*time.Hour)
+			if got := len(f.requests); got > 35 {
+				t.Errorf("%d requests in a day, want about one try per hour", got)
+			}
 			if got := len(s.Current().Anime); got != 1200 {
 				t.Errorf("MAL sent %d anime: now %d, want the previous 1200", broken, got)
 			}

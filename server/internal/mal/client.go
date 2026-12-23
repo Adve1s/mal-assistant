@@ -52,9 +52,15 @@ type Client struct {
 }
 
 func New(log *slog.Logger, baseURL, clientID string) *Client {
+	// HTTP/1 closes a connection when a request on it times out. HTTP/2 would keep using
+	// it, so after a network failure every request could time out for many minutes.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Protocols = new(http.Protocols)
+	transport.Protocols.SetHTTP1(true)
 	return &Client{
 		log: log,
 		http: &http.Client{
+			Transport: transport,
 			// Following a redirect would send the Client ID to wherever it points.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -138,7 +144,6 @@ func (c *Client) answer(ctx context.Context, j *job) ([]byte, error) {
 		}
 	}
 	if err != nil || status == http.StatusGatewayTimeout {
-		c.dropConnection()
 		c.noAnswers++
 		c.log.Warn("no answer from MAL", "in_a_row", c.noAnswers)
 		if c.noAnswers >= maxNoAnswers {
@@ -200,11 +205,6 @@ func (c *Client) send(runCtx, callerCtx context.Context, path string, query url.
 	return res.StatusCode, body, nil
 }
 
-// dropConnection makes the next request open a new connection. After a network failure
-// the old one can be dead without Go noticing, and then every request on it times out
-// for many minutes, probes included.
-func (c *Client) dropConnection() { c.http.CloseIdleConnections() }
-
 // FailingFor returns how long every call to MAL has failed: the time from the first
 // failure since the last success to the latest one. It doesn't grow while there is no
 // reason to call MAL.
@@ -252,9 +252,6 @@ func (c *Client) catalogueAnswers(ctx context.Context) (status int, ok bool) {
 		"ranking_type": {"bypopularity"},
 		"limit":        {"1"},
 	})
-	if err != nil {
-		c.dropConnection()
-	}
 	ok = err == nil && status == http.StatusOK
 	if ctx.Err() == nil {
 		c.failures.record(ok)
