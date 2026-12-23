@@ -7,8 +7,10 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 )
 
@@ -41,6 +43,7 @@ type Client struct {
 	baseURL  string
 	clientID string
 	queue    *queue
+	failures failures
 
 	// Used only by Run, so they need no lock.
 	lastStart      time.Time
@@ -50,9 +53,22 @@ type Client struct {
 }
 
 func New(log *slog.Logger, baseURL, clientID string) *Client {
+	// HTTP/1 closes a connection when a request on it times out. HTTP/2 would keep using
+	// it, so after a network failure every request could time out for many minutes.
+	// Not a clone of http.DefaultTransport, which would still offer HTTP/2 to the server.
+	transport := &http.Transport{
+		Proxy:     http.ProxyFromEnvironment,
+		Protocols: new(http.Protocols),
+		// Go goes on connecting after the request has timed out, so that needs its own limits.
+		DialContext:         (&net.Dialer{Timeout: requestTimeout}).DialContext,
+		TLSHandshakeTimeout: requestTimeout,
+		IdleConnTimeout:     90 * time.Second,
+	}
+	transport.Protocols.SetHTTP1(true)
 	return &Client{
 		log: log,
 		http: &http.Client{
+			Transport: transport,
 			// Following a redirect would send the Client ID to wherever it points.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
@@ -116,6 +132,11 @@ func (c *Client) get(ctx context.Context, p priority, path string, query url.Val
 // answer sends j and decides what the response means, for j and for later calls.
 func (c *Client) answer(ctx context.Context, j *job) ([]byte, error) {
 	status, body, err := c.send(ctx, j.ctx, j.path, j.query)
+	if j.ctx.Err() == nil && ctx.Err() == nil {
+		// Only what MAL sends for a request it accepted counts as working.
+		c.failures.record(err == nil && (status == http.StatusOK || status == http.StatusNotFound ||
+			status == http.StatusForbidden && isPrivateList(body)))
+	}
 	if status == http.StatusTooManyRequests {
 		// A block even if the body was cut off or the visitor has left.
 		c.log.Warn("MAL refused a request", "status", status)
@@ -192,11 +213,41 @@ func (c *Client) send(runCtx, callerCtx context.Context, path string, query url.
 	return res.StatusCode, body, nil
 }
 
+// FailingFor returns how long every call to MAL has failed: the time from the first
+// failure since the last success to the latest one. It doesn't grow while there is no
+// reason to call MAL.
+func (c *Client) FailingFor() time.Duration {
+	c.failures.mu.Lock()
+	defer c.failures.mu.Unlock()
+	return c.failures.latest.Sub(c.failures.first)
+}
+
+// failures remembers the calls that failed since the last success.
+type failures struct {
+	mu            sync.Mutex
+	first, latest time.Time // Both zero after a success.
+}
+
+func (f *failures) record(ok bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if ok {
+		f.first, f.latest = time.Time{}, time.Time{}
+		return
+	}
+	f.latest = time.Now()
+	if f.first.IsZero() {
+		f.first = f.latest
+	}
+}
+
 // stopCalls fails everything that waits and makes Run probe until MAL answers again.
+// Its error is for the request that caused it.
 func (c *Client) stopCalls() error {
 	c.probeDelay = firstProbe
 	c.log.Warn("MAL calls stopped", "next_try_seconds", c.probeDelay.Seconds())
-	return c.queue.pause(time.Now().Add(c.probeDelay))
+	c.queue.pause(time.Now().Add(c.probeDelay))
+	return &UnavailableError{RetryAfter: c.probeDelay + resumeMargin}
 }
 
 // catalogueAnswers checks whether MAL works at all. It asks for the catalogue and not
@@ -211,7 +262,11 @@ func (c *Client) catalogueAnswers(ctx context.Context) (status int, ok bool) {
 		"ranking_type": {"bypopularity"},
 		"limit":        {"1"},
 	})
-	return status, err == nil && status == http.StatusOK
+	ok = err == nil && status == http.StatusOK
+	if ctx.Err() == nil {
+		c.failures.record(ok)
+	}
+	return status, ok
 }
 
 // probe allows calls again if MAL answers, and otherwise waits longer.

@@ -3,6 +3,7 @@ package mal
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -199,8 +200,12 @@ func TestBlock(t *testing.T) {
 				sent := start(func() error { return f.background(t) })
 				queuedVisitor := start(func() error { return f.list(t) })
 				queuedJob := start(func() error { return f.background(t) })
-				for _, done := range []<-chan error{sent, queuedVisitor, queuedJob} {
-					assertUnavailable(t, <-done, firstProbe+resumeMargin)
+				for i, done := range []<-chan error{sent, queuedVisitor, queuedJob} {
+					err := <-done
+					assertUnavailable(t, err, firstProbe+resumeMargin)
+					if u, _ := errors.AsType[*UnavailableError](err); u.NotSent != (i > 0) {
+						t.Errorf("request %d: NotSent = %v", i, u.NotSent)
+					}
 				}
 				assertReceived(t, f, "0s "+rankingPath)
 
@@ -525,4 +530,59 @@ func TestRunStopsDuringRequest(t *testing.T) {
 			t.Errorf("Run took %v to stop", waited)
 		}
 	})
+}
+
+// Uses a real network connection, unlike the tests above, and a server that prefers HTTP/2.
+func TestTimeoutReplacesConnection(t *testing.T) {
+	addresses := make(chan string, 3)
+	hang := make(chan bool, 3)
+	stop := make(chan struct{})
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		addresses <- r.RemoteAddr
+		if <-hang {
+			// Unlike maltest.Hang, not until the client leaves: the empty answer sent then
+			// can still arrive while the client is closing the connection.
+			<-stop
+		}
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+	defer close(stop)
+
+	c := New(slog.New(slog.DiscardHandler), server.URL, maltest.ClientID)
+	transport := c.http.Transport.(*http.Transport)
+	if transport.TLSClientConfig == nil {
+		transport.TLSClientConfig = &tls.Config{}
+	}
+	// Only trusts the test server. The other settings decide the HTTP version, so keep them.
+	transport.TLSClientConfig.RootCAs = server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs
+	send := func(hangs bool) (address string, err error) {
+		hang <- hangs
+		timeout := 10 * time.Second
+		if hangs {
+			timeout = 200 * time.Millisecond
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), timeout)
+		defer cancel()
+		_, _, err = c.send(t.Context(), ctx, "/", nil)
+		select {
+		case address = <-addresses:
+		default: // The request never reached the server.
+		}
+		return address, err
+	}
+
+	first, err := send(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := send(true)
+	if err == nil || second != first {
+		t.Fatalf("second request: error = %v, addresses %s and %s, want a timeout on the same connection", err, first, second)
+	}
+	third, err := send(false)
+	if err != nil || third == second {
+		t.Errorf("third request: error = %v, same connection = %v, want a new one", err, third == second)
+	}
 }

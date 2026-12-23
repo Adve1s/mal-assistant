@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# Local database
+*.db
+*.db-*
+
 # Editor and OS files
 .idea/
 .vscode/

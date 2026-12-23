@@ -2,24 +2,29 @@
 
 Personal anime recommendations based on your [MyAnimeList](https://myanimelist.net) list.
 
-**Status:** in development. The server only has a health check and a placeholder page.
+**Status:** in development. The server keeps a copy of MAL's anime catalogue, but only has health checks and a placeholder page.
 
 ## Run
 
 ```sh
-cd server && go run .   # http://localhost:8080
+export MAL_CLIENT_ID=...   # from https://myanimelist.net/apiconfig
+cd server && go run .      # http://localhost:8080
 ```
 
 Or in a container:
 
 ```sh
 docker build -f deploy/Dockerfile -t mal-assistant .
-docker run --rm -p 127.0.0.1:8080:8080 mal-assistant
+docker run --rm -p 127.0.0.1:8080:8080 -e MAL_CLIENT_ID -v mal-assistant-data:/data mal-assistant
 ```
 
 | Variable | Default | What |
 |---|---|---|
+| `MAL_CLIENT_ID` | required | Client ID for the MAL API. Secret. |
 | `LISTEN_ADDR` | `:8080` | Address and port to listen on |
+| `DATABASE_PATH` | `catalogue.db`, or `/data/catalogue.db` in the container | SQLite file, created if missing |
+
+The first start loads the catalogue in about 10 minutes and then the relations between anime in about 2 days. `/health/data` says when the data is missing or old.
 
 Run every check with `scripts/check`.
 

@@ -21,6 +21,20 @@ type Entry struct {
 	Score  int
 }
 
+// Anime is one anime in the fake catalogue. JSON holds more of MAL's fields, such as
+// `"mean":8.5`, and can be empty.
+type Anime struct {
+	ID        int
+	JSON      string
+	Relations []Relation
+}
+
+// Relation links an anime to another one.
+type Relation struct {
+	ID   int
+	Type string
+}
+
 // Request is one request the fake received.
 type Request struct {
 	At    time.Time
@@ -33,6 +47,7 @@ type Server struct {
 	mu       sync.Mutex
 	lists    map[string][]Entry
 	private  map[string]bool
+	anime    []Anime
 	override http.HandlerFunc
 	requests []Request
 }
@@ -55,6 +70,13 @@ func (s *Server) SetPrivate(username string) {
 		s.private = map[string]bool{}
 	}
 	s.private[username] = true
+}
+
+// SetCatalogue replaces the catalogue. The order is that of the ranking.
+func (s *Server) SetCatalogue(anime ...Anime) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.anime = anime
 }
 
 // Override answers every request with h until it is called with nil.
@@ -101,7 +123,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /users/{username}/animelist", s.animeList)
-	mux.HandleFunc("GET /anime/ranking", Answer(http.StatusOK, `{"data":[],"paging":{}}`))
+	mux.HandleFunc("GET /anime/ranking", s.ranking)
+	mux.HandleFunc("GET /anime/{id}", s.details)
 	mux.ServeHTTP(w, r)
 }
 
@@ -122,13 +145,7 @@ func (s *Server) animeList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	query := r.URL.Query()
-	limit, _ := strconv.Atoi(query.Get("limit"))
-	limit = min(limit, 1000)
-	offset, _ := strconv.Atoi(query.Get("offset"))
-	start := min(offset, len(entries))
-	end := min(start+limit, len(entries))
-
+	start, end := page(r, 1000, len(entries))
 	data := []any{}
 	for _, e := range entries[start:end] {
 		data = append(data, map[string]any{
@@ -136,8 +153,69 @@ func (s *Server) animeList(w http.ResponseWriter, r *http.Request) {
 			"list_status": map[string]any{"status": e.Status, "score": e.Score},
 		})
 	}
+	writePage(w, r, data, end, len(entries))
+}
+
+func (s *Server) ranking(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	anime := s.anime
+	s.mu.Unlock()
+
+	start, end := page(r, 500, len(anime))
+	data := []any{}
+	for i, a := range anime[start:end] {
+		data = append(data, map[string]any{"node": a.node(""), "ranking": map[string]any{"rank": start + i + 1}})
+	}
+	writePage(w, r, data, end, len(anime))
+}
+
+func (s *Server) details(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	anime := s.anime
+	s.mu.Unlock()
+
+	for _, a := range anime {
+		if strconv.Itoa(a.ID) != r.PathValue("id") {
+			continue
+		}
+		related := []any{}
+		for _, to := range a.Relations {
+			related = append(related, map[string]any{
+				"node":          Anime{ID: to.ID}.node(""),
+				"relation_type": to.Type,
+			})
+		}
+		list, _ := json.Marshal(related)
+		Answer(http.StatusOK, string(a.node(`"related_anime":`+string(list))))(w, r)
+		return
+	}
+	Answer(http.StatusNotFound, `{"message":"","error":"not_found"}`)(w, r)
+}
+
+// node is the anime as a JSON object, with more fields added when they aren't empty.
+func (a Anime) node(more string) json.RawMessage {
+	id := strconv.Itoa(a.ID)
+	fields := `"id":` + id + `,"title":"Anime ` + id + `"`
+	for _, f := range []string{a.JSON, more} {
+		if f != "" {
+			fields += "," + f
+		}
+	}
+	return json.RawMessage("{" + fields + "}")
+}
+
+// page returns the part of total items that r asks for.
+func page(r *http.Request, maxLimit, total int) (start, end int) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	start = min(offset, total)
+	return start, min(start+min(limit, maxLimit), total)
+}
+
+func writePage(w http.ResponseWriter, r *http.Request, data []any, end, total int) {
 	paging := map[string]string{}
-	if end < len(entries) {
+	if end < total {
+		query := r.URL.Query()
 		query.Set("offset", strconv.Itoa(end))
 		paging["next"] = "https://" + r.Host + r.URL.Path + "?" + query.Encode()
 	}
