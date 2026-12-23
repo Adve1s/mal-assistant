@@ -14,7 +14,7 @@ mkdir -p /opt/mal-assistant && cd /opt/mal-assistant
 read -rsp 'MAL Client ID: ' id && (umask 077 && echo "MAL_CLIENT_ID=$id" > .env); unset id
 grep -c '^MAL_CLIENT_ID=.' .env
 ```
-Success: the last command prints `1`. Then deploy.
+Success: the last command prints `1`. Then deploy. To replace the ID later, do the same, including the deploy.
 
 ## Deploy
 

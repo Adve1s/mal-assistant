@@ -53,12 +53,13 @@ go_own() {
 }
 
 # The site file must not have a log directive: it would write visitors' IP addresses past
-# the filters in the host's Caddy. Quotes around it change nothing for Caddy.
+# the filters in the host's Caddy. Quotes around it change nothing for Caddy. An import could
+# bring one in from elsewhere.
 check_site_file() {
   local found
-  found=$(grep -nE '^[[:space:]]*["`]?log["`]?([[:space:]]|$)' mal-assistant.caddy)
+  found=$(grep -nE '^[[:space:]]*["`]?(log|import)["`]?([[:space:]]|$)' mal-assistant.caddy)
   case $? in
-    0) echo "mal-assistant.caddy has a log directive: $found"; return 1 ;;
+    0) echo "mal-assistant.caddy has a log or import directive: $found"; return 1 ;;
     1) ;;
     *) return 1 ;; # The file can't be read.
   esac
@@ -83,9 +84,7 @@ done
 
 run deploy check_site_file
 
-if [ $((${#go_modules[@]} + ${#npm_packages[@]})) -eq 0 ]; then
-  echo "Nothing to check: no go.mod or package.json yet."
-elif [ ${#failed[@]} -gt 0 ]; then
+if [ ${#failed[@]} -gt 0 ]; then
   printf '\nFAILED:\n'
   printf '  %s\n' "${failed[@]}"
   exit 1

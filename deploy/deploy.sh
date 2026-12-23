@@ -32,11 +32,12 @@ echo "building $image with $tool"
 echo "sending $image to $target"
 "$tool" save "$image" | gzip | ssh "$target" "docker load"
 scp deploy/compose.yaml "$target:$dir/"
-ssh "$target" "cd $dir && sed -i '/^IMAGE_TAG=/d' .env && echo 'IMAGE_TAG=$tag' >> .env && docker compose up -d --wait && docker compose ps"
+# `$a\` ends the last line with a newline if an edit by hand left it without one.
+ssh "$target" "cd $dir && sed -i -e '/^IMAGE_TAG=/d' -e '\$a\\' .env && echo 'IMAGE_TAG=$tag' >> .env && docker compose up -d --wait && docker compose ps"
 ssh "$target" "/opt/server/add-site mal-assistant" < deploy/mal-assistant.caddy
 
 # From outside, so it also covers DNS, the certificate and Caddy. The first certificate can take a minute.
-curl -fsS --retry 20 --retry-delay 3 --retry-all-errors https://tsugimi.adveis.dev/health || {
+curl -fsS --connect-timeout 5 --max-time 10 --retry 20 --retry-delay 3 --retry-all-errors https://tsugimi.adveis.dev/health || {
   echo "$tag is running but not healthy: see \"When something is wrong\" in docs/DEPLOY.md" >&2
   exit 1
 }
