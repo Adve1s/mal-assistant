@@ -1,0 +1,38 @@
+# Runs on the host from /opt/mal-assistant, next to an .env with MAL_CLIENT_ID and IMAGE_TAG. See docs/DEPLOY.md.
+
+# Fixed, so that the volume's name doesn't depend on the directory.
+name: mal-assistant
+
+services:
+  api:
+    # localhost/ because podman prefixes local images with it. Docker accepts the same name.
+    image: localhost/mal-assistant:${IMAGE_TAG:?set by deploy.sh}
+    restart: unless-stopped
+    environment:
+      MAL_CLIENT_ID: ${MAL_CLIENT_ID:?set MAL_CLIENT_ID in .env}
+      # Go collects garbage harder near this, so that it stays under mem_limit.
+      GOMEMLIMIT: 150MiB
+    mem_limit: 200m
+    cpu_shares: 256 # The default, which our-players has, is 1024.
+    volumes:
+      # The relations in it take 2 days to fetch again.
+      - data:/data
+    networks:
+      web:
+        # Caddy is on every app's network, so the name must be unique on the host.
+        aliases: [mal-assistant-api]
+    # Docker keeps container logs forever by default.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+networks:
+  # Created by the `server` repo.
+  web:
+    name: web-mal-assistant
+    external: true
+
+volumes:
+  data:
