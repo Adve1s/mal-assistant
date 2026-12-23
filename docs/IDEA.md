@@ -24,7 +24,7 @@ Out of scope: accounts, desktop app. An Android app with its own UI may come lat
 - Stack: Go server, SQLite, Svelte + TypeScript website. Python for any model training, run on the owner's PC.
 - Anime and user data come only from the official MAL API.
 - Visitors' lists are never stored or logged on the server; keep them in the browser. IP addresses only briefly, for rate limiting.
-- Hosting: a Linode with 1 CPU and 1 GB RAM (~480 MB available), shared with `our-players`, which must not be affected. Its Caddy already holds ports 80 and 443.
+- Hosting: a Linode with 1 CPU and 1 GB RAM (~480 MB available), shared with `our-players`, which must not be affected. Caddy, from the private `server` repo (`~/Projects/server`), holds ports 80 and 443 for every app.
 - Address: a subdomain of `adveis.dev`.
 - The [MAL API agreement](https://myanimelist.net/static/apiagreement.html) requires crediting MAL, a secret Client ID, a privacy policy with consent, a way to report abuse, no scraping, and notifying MAL at launch.
 - The owner reviews the code, knows C# well and is new to Go.

@@ -154,10 +154,11 @@ All under `/api/v1`, JSON, usable by a future Android app.
 ### Hosting
 
 - Container limits: 200 MB memory, with `GOMEMLIMIT` at 150 MiB, and a lower CPU share than `our-players`.
-- Caddy belongs to the `our-players` repo, whose deploy overwrites its Caddyfile. That repo gets one change: its compose file creates a shared Docker network with a fixed name, Caddy joins it, and Caddy imports site files from a host folder that this project owns. Update its `docs/DEPLOY.md` too.
-- Give this project's service a unique name on that network. If it were also called `api`, some `our-players` requests would come here.
-- A broken site file here would stop Caddy from reloading for `our-players` too. The deploy script validates the full Caddy config before reloading and restores the previous site file if that fails.
-- The `our-players` Caddyfile notes that a POST cut off mid-body can log the client's address. This site uses POST. It didn't happen over plain HTTP, so try over HTTPS, and fix it in the same change if it does.
+- Caddy and the host setup belong to the `server` repo; its README says how to add an app. Nothing here touches `our-players`.
+- Only this app's container joins the network `web-mal-assistant`, which `server` creates. Caddy is on every app's network, so give the container a unique name there, and use that name in the site file.
+- The deploy script installs the site file with `/opt/server/add-site mal-assistant`, which checks the full Caddy config and puts the previous file back if Caddy rejects it.
+- No `log` directive in the site file: it would bypass the filters that keep IP addresses out of Caddy's log.
+- Caddy logs failed requests without the reason, so the app has to log its own errors.
 - The owner deploys with a script: build on the PC, send over SSH, restart, check health.
 - Until launch, Caddy asks for a password on everything except the health endpoints.
 
@@ -187,7 +188,7 @@ Hosting and the MAL jobs come early: the relations take days to fetch, and MAL's
 1. **Server skeleton.** Go module, config, logging without personal data, `/health`, embedded placeholder page, Dockerfile. *Done when* the container answers `/health` and `scripts/check` passes.
 2. **MAL client.** Request queue, priorities, block handling, typed errors, fake MAL server. *Done when* the MAL client tests pass and the real private-list response is recorded.
 3. **Catalogue.** SQLite, daily refresh, relations job, in-memory copy, `/health/data`. *Done when* the job tests pass and a real local refresh loads about 31,000 anime. Also list which of the 200 most popular anime the prequel rule blocks, using real relations, for review before PR 8.
-4. **Shared Caddy** (in `our-players`). *Done when* `our-players` works as before, an example site file is served, and a POST cut off over HTTPS logs no address.
+4. **Shared Caddy** (in `server` and `our-players`). Move Caddy out of `our-players` into its own project. *Done when* `our-players` works as before behind it, an example site file is served, and a POST cut off over HTTPS logs no address.
 5. **Deploy.** Compose file, limits, site file behind a password, script, short runbook with rollback. *Done when* the site answers on its subdomain and the relations job is running on the Linode.
 6. **Training.** Script, title matching fix, evaluation of the model, the "liked" rule and the New formula, model file, test fixtures. Uses the catalogue from PR 3. *Done when* the model check passes from a clean run.
 7. **Scoring.** Load the model, find liked anime, score, give reasons. *Done when* Go matches the fixtures.
