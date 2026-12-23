@@ -12,8 +12,13 @@ import (
 // listPageSize is the most entries MAL returns per request.
 const listPageSize = 1000
 
+// urgentPages is how many pages of a list go ahead of new visitors.
+const urgentPages = 5
+
 // validUsername also keeps "..", "/" and MAL's special name "@me" out of the URL.
-var validUsername = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+// MAL's own length limit is lower. This one only keeps URLs short, because MAL could
+// answer a huge one with a 403, which stops calls for everyone.
+var validUsername = regexp.MustCompile(`^[A-Za-z0-9_-]{1,50}$`)
 
 // ListEntry is one anime on a visitor's list.
 type ListEntry struct {
@@ -29,12 +34,19 @@ func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, er
 		return nil, ErrUserNotFound
 	}
 	entries := []ListEntry{}
-	for p := visitor; ; p = nextPage {
+	for page := 0; ; page++ {
+		p := nextPage
+		switch {
+		case page == 0:
+			p = visitor
+		case page >= urgentPages:
+			p = latePage
+		}
 		body, err := c.get(ctx, p, "/users/"+username+"/animelist", url.Values{
 			"fields": {"list_status"},
 			"limit":  {strconv.Itoa(listPageSize)},
-			"offset": {strconv.Itoa(len(entries))},
-			"nsfw":   {"true"}, // Without it, MAL leaves out some anime the visitor has seen.
+			"offset": {strconv.Itoa(page * listPageSize)}, // Right even if MAL left entries out of a page.
+			"nsfw":   {"true"},                            // Without it, MAL leaves out some anime the visitor has seen.
 		})
 		if errors.Is(err, errNotFound) {
 			return nil, ErrUserNotFound
@@ -43,7 +55,7 @@ func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, er
 			return nil, err
 		}
 
-		var page struct {
+		var answer struct {
 			Data []struct {
 				Node       struct{ ID int }
 				ListStatus struct {
@@ -54,14 +66,14 @@ func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, er
 			Paging struct{ Next string }
 		}
 		// Data is nil when the field is missing. An empty list has a non-nil Data.
-		if err := json.Unmarshal(body, &page); err != nil || page.Data == nil {
+		if err := json.Unmarshal(body, &answer); err != nil || answer.Data == nil {
 			c.log.Warn("MAL sent a list in an unknown format") // err could quote the list.
 			return nil, &UnavailableError{RetryAfter: retryAfterFailure}
 		}
-		for _, d := range page.Data {
+		for _, d := range answer.Data {
 			entries = append(entries, ListEntry{d.Node.ID, d.ListStatus.Status, d.ListStatus.Score})
 		}
-		if page.Paging.Next == "" || len(page.Data) == 0 {
+		if answer.Paging.Next == "" {
 			return entries, nil
 		}
 	}

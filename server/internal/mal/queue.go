@@ -15,17 +15,10 @@ type priority int
 const (
 	nextPage priority = iota
 	visitor
+	latePage // Pages after the first few. A huge list mustn't keep other visitors out.
 	background
 	priorities // The number of priorities.
 )
-
-// spacing is the least time between the start of a request and the one before it.
-func (p priority) spacing() time.Duration {
-	if p == background {
-		return backgroundSpacing
-	}
-	return visitorSpacing
-}
 
 // job is one request to MAL.
 type job struct {
@@ -62,7 +55,7 @@ func (q *queue) add(j *job) error {
 		return q.pausedError()
 	}
 	ahead := len(q.waiting[nextPage]) + len(q.waiting[visitor])
-	if j.priority == visitor && time.Duration(ahead)*visitorSpacing > maxWait {
+	if j.priority == visitor && time.Duration(ahead)*visitorSpacing >= maxWait {
 		return &BusyError{RetryAfter: maxWait}
 	}
 	q.waiting[j.priority] = append(q.waiting[j.priority], j)
@@ -86,11 +79,11 @@ func (q *queue) remove(j *job) bool {
 	return true
 }
 
-// next waits until a job may start and takes it out. lastStart is when the previous
-// request started. It returns nil when ctx is cancelled.
-func (q *queue) next(ctx context.Context, lastStart time.Time) *job {
+// next waits until a job may start and takes it out. The times are when the last
+// request and the last background job started. It returns nil when ctx is cancelled.
+func (q *queue) next(ctx context.Context, lastStart, lastBackground time.Time) *job {
 	for {
-		j, wait := q.take(lastStart)
+		j, wait := q.take(lastStart, lastBackground)
 		if j != nil {
 			return j
 		}
@@ -109,7 +102,7 @@ func (q *queue) next(ctx context.Context, lastStart time.Time) *job {
 
 // take returns the most urgent job if it may start now, or else how long until it
 // may. Both are zero when the queue is empty.
-func (q *queue) take(lastStart time.Time) (*job, time.Duration) {
+func (q *queue) take(lastStart, lastBackground time.Time) (*job, time.Duration) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
@@ -117,11 +110,18 @@ func (q *queue) take(lastStart time.Time) (*job, time.Duration) {
 		if len(jobs) == 0 {
 			continue
 		}
-		if wait := time.Until(lastStart.Add(priority(p).spacing())); wait > 0 {
+		wait := time.Until(lastStart.Add(visitorSpacing))
+		if priority(p) == background {
+			// Not counted from the last visitor, or steady visitors would stop all jobs.
+			wait = max(wait, time.Until(lastBackground.Add(backgroundSpacing)))
+		}
+		if wait > 0 {
 			return nil, wait
 		}
+		j := jobs[0]
+		jobs[0] = nil // The slice's memory lives on, and j contains a username.
 		q.waiting[p] = jobs[1:]
-		return jobs[0], 0
+		return j, 0
 	}
 	return nil, 0
 }

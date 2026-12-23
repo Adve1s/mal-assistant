@@ -17,16 +17,16 @@ const BaseURL = "https://api.myanimelist.net/v2"
 
 // Starting values to tune.
 const (
-	visitorSpacing    = 1 * time.Second
-	backgroundSpacing = 10 * time.Second
+	visitorSpacing    = 1 * time.Second  // Between any two requests.
+	backgroundSpacing = 10 * time.Second // Between two background jobs.
 	maxWait           = 20 * time.Second // For a visitor's first request to start.
 	requestTimeout    = 15 * time.Second
 
-	maxNoAnswers  = 3 // Requests without an answer in a row before calls stop.
+	maxNoAnswers  = 3 // Requests without an answer in a row before the catalogue is tried too.
 	firstProbe    = 1 * time.Minute
 	maxProbeDelay = 10 * time.Minute
 
-	resumeMargin      = 5 * time.Second  // Time for a probe to finish.
+	resumeMargin      = requestTimeout   // Time for a probe to finish.
 	retryAfterFailure = 30 * time.Second // After a failure that doesn't stop calls.
 )
 
@@ -43,9 +43,10 @@ type Client struct {
 	queue    *queue
 
 	// Used only by Run, so they need no lock.
-	lastStart  time.Time
-	noAnswers  int           // In a row.
-	probeDelay time.Duration // 0 while calls are allowed.
+	lastStart      time.Time
+	lastBackground time.Time
+	noAnswers      int           // In a row.
+	probeDelay     time.Duration // 0 while calls are allowed.
 }
 
 func New(log *slog.Logger, baseURL, clientID string) *Client {
@@ -74,9 +75,12 @@ func (c *Client) Run(ctx context.Context) {
 			}
 			continue
 		}
-		j := c.queue.next(ctx, c.lastStart)
+		j := c.queue.next(ctx, c.lastStart, c.lastBackground)
 		if j == nil {
 			return
+		}
+		if j.priority == background {
+			c.lastBackground = time.Now()
 		}
 		body, err := c.answer(ctx, j)
 		j.done <- result{body, err}
@@ -120,10 +124,17 @@ func (c *Client) answer(ctx context.Context, j *job) ([]byte, error) {
 		if ctx.Err() != nil {
 			return nil, &UnavailableError{RetryAfter: retryAfterFailure}
 		}
+	}
+	if err != nil || status == http.StatusGatewayTimeout {
 		c.noAnswers++
 		c.log.Warn("no answer from MAL", "in_a_row", c.noAnswers)
 		if c.noAnswers >= maxNoAnswers {
-			return nil, c.stopCalls()
+			// They could all be one visitor retrying a list that MAL is slow to load.
+			if status, ok := c.catalogueAnswers(ctx); !ok {
+				c.log.Warn("no answer for the catalogue either", "status", status)
+				return nil, c.stopCalls()
+			}
+			c.noAnswers = 0
 		}
 		return nil, &UnavailableError{RetryAfter: retryAfterFailure}
 	}
@@ -179,17 +190,28 @@ func (c *Client) stopCalls() error {
 	return c.queue.pause(time.Now().Add(c.probeDelay))
 }
 
-// probe checks whether MAL answers again. It asks for the catalogue and not for a
-// visitor's list, because one odd username could then keep everyone out.
-func (c *Client) probe(ctx context.Context) {
+// catalogueAnswers checks whether MAL works at all. It asks for the catalogue and not
+// for a visitor's list, because one odd username could then keep everyone out.
+func (c *Client) catalogueAnswers(ctx context.Context) (status int, ok bool) {
+	select {
+	case <-ctx.Done():
+		return 0, false
+	case <-time.After(time.Until(c.lastStart.Add(visitorSpacing))):
+	}
 	status, _, err := c.send(ctx, ctx, "/anime/ranking", url.Values{
 		"ranking_type": {"bypopularity"},
 		"limit":        {"1"},
 	})
+	return status, err == nil && status == http.StatusOK
+}
+
+// probe allows calls again if MAL answers, and otherwise waits longer.
+func (c *Client) probe(ctx context.Context) {
+	status, ok := c.catalogueAnswers(ctx)
 	if ctx.Err() != nil {
 		return
 	}
-	if err == nil && status == http.StatusOK {
+	if ok {
 		c.log.Info("MAL calls resumed")
 		c.probeDelay, c.noAnswers = 0, 0
 		c.queue.resume()

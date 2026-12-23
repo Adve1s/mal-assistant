@@ -130,13 +130,13 @@ func TestSpacing(t *testing.T) {
 			}
 		}
 		// The first background request found the queue empty. The second waits for the
-		// visitors, and then for 10 seconds after the last of them.
+		// visitors, and until 10 seconds after the first.
 		assertReceived(t, f,
 			"0s "+rankingPath,
 			"1s "+listPath,
 			"2s "+listPath,
 			"3s "+listPath,
-			"13s "+rankingPath,
+			"10s "+rankingPath,
 		)
 	})
 }
@@ -244,6 +244,86 @@ func TestRecovery(t *testing.T) {
 	})
 }
 
+func TestVisitorsDoNotStopJobs(t *testing.T) {
+	run(t, func(t *testing.T, f fixture) {
+		var jobs atomic.Int32
+		go func() {
+			for f.background(t) == nil {
+				jobs.Add(1)
+			}
+		}()
+		for range 20 { // 100 seconds of visitors, never 10 seconds apart.
+			if err := f.list(t); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(5 * time.Second)
+		}
+		if jobs.Load() < 9 {
+			t.Errorf("%d background jobs ran in 100 seconds, want one every 10", jobs.Load())
+		}
+		f.mal.Override(maltest.Answer(429, "")) // Ends the background loop.
+		time.Sleep(20 * time.Second)
+	})
+}
+
+func TestHugeListLetsVisitorsIn(t *testing.T) {
+	run(t, func(t *testing.T, f fixture) {
+		f.mal.SetList("huge", make([]maltest.Entry, 30_000)...)
+		huge := start(func() error { _, err := f.UserList(t.Context(), "huge"); return err })
+		began := time.Now()
+		if err := f.list(t); err != nil {
+			t.Error(err)
+		}
+		if waited := time.Since(began); waited != urgentPages*visitorSpacing {
+			t.Errorf("visitor waited %v, want %v", waited, urgentPages*visitorSpacing)
+		}
+		if err := <-huge; err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestOneSlowListDoesNotStopCalls(t *testing.T) {
+	run(t, func(t *testing.T, f fixture) {
+		f.mal.SetList("other")
+		f.mal.Override(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == listPath {
+				maltest.Hang(w, r)
+				return
+			}
+			maltest.Answer(200, `{"data":[]}`)(w, r)
+		})
+		for range 3 * maxNoAnswers {
+			assertUnavailable(t, f.list(t), retryAfterFailure)
+		}
+		if _, err := f.UserList(t.Context(), "other"); err != nil {
+			t.Errorf("other visitor: %v", err)
+		}
+	})
+}
+
+func TestGatewayTimeouts(t *testing.T) {
+	run(t, func(t *testing.T, f fixture) {
+		f.mal.Override(maltest.Answer(504, ""))
+		for range maxNoAnswers - 1 {
+			assertUnavailable(t, f.list(t), retryAfterFailure)
+		}
+		assertUnavailable(t, f.list(t), firstProbe+resumeMargin)
+	})
+}
+
+func TestQueueForgetsTakenJobs(t *testing.T) {
+	q := newQueue()
+	if err := q.add(&job{priority: visitor, path: listPath}); err != nil {
+		t.Fatal(err)
+	}
+	slots := q.waiting[visitor]
+	q.take(time.Time{}, time.Time{})
+	if slots[0] != nil {
+		t.Error("the queue still holds a job, and so a username, after handing it out")
+	}
+}
+
 func TestNoAnswer(t *testing.T) {
 	run(t, func(t *testing.T, f fixture) {
 		f.mal.Override(maltest.Hang)
@@ -297,9 +377,10 @@ func TestFailureThatIsNotABlock(t *testing.T) {
 
 func TestBusyWhenLineIsLong(t *testing.T) {
 	run(t, func(t *testing.T, f fixture) {
-		// One request is sent at once, and the last of the others starts after 21 seconds.
-		var waiting []<-chan error
-		for range 22 {
+		// One is sent at once. The last of the others starts just under 20 seconds later.
+		waiting := []<-chan error{start(func() error { return f.list(t) })}
+		time.Sleep(100 * time.Millisecond)
+		for range 20 {
 			waiting = append(waiting, start(func() error { return f.list(t) }))
 		}
 		before := time.Now()
@@ -308,7 +389,9 @@ func TestBusyWhenLineIsLong(t *testing.T) {
 			t.Errorf("busy = %v after %v, want busy at once", isBusy, time.Since(before))
 		}
 		for _, done := range waiting {
-			<-done
+			if err := <-done; err != nil {
+				t.Errorf("visitor already in line: %v", err)
+			}
 		}
 	})
 }

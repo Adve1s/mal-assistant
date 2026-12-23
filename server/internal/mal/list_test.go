@@ -2,7 +2,9 @@ package mal
 
 import (
 	"errors"
+	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Adve1s/mal-assistant/server/internal/mal/maltest"
@@ -59,6 +61,26 @@ func TestUserListSizes(t *testing.T) {
 	}
 }
 
+// MAL's next link can skip more positions than the page has entries.
+func TestUserListShortPages(t *testing.T) {
+	run(t, func(t *testing.T, f fixture) {
+		f.mal.Override(func(w http.ResponseWriter, r *http.Request) {
+			maltest.Answer(200, map[string]string{
+				"0":    `{"data":[{"node":{"id":1}}],"paging":{"next":"https://mal.test/2"}}`,
+				"1000": `{"data":[],"paging":{"next":"https://mal.test/3"}}`,
+				"2000": `{"data":[{"node":{"id":2}}],"paging":{}}`,
+			}[r.URL.Query().Get("offset")])(w, r)
+		})
+		got, err := f.UserList(t.Context(), marker)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []ListEntry{{AnimeID: 1}, {AnimeID: 2}}; !slices.Equal(got, want) {
+			t.Errorf("got %v, want %v", got, want)
+		}
+	})
+}
+
 func TestUserListErrors(t *testing.T) {
 	run(t, func(t *testing.T, f fixture) {
 		f.mal.SetPrivate("private")
@@ -75,6 +97,7 @@ func TestUserListErrors(t *testing.T) {
 			{"a/b", ErrUserNotFound, false},
 			{"a?b", ErrUserNotFound, false},
 			{"a\n", ErrUserNotFound, false},
+			{strings.Repeat("a", 51), ErrUserNotFound, false},
 		}
 		for _, tt := range tests {
 			before := len(f.mal.Requests())
