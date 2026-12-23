@@ -122,7 +122,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - Every MAL call goes through one client that sends one request at a time. Visitors go ahead of background jobs.
 - Spacing (*start*): 1 second for visitors, 10 seconds for background jobs.
 - On 429, a blocking 403 or repeated timeouts: stop all calls, then try one catalogue request at growing intervals up to 10 minutes. Don't retry with the visitor's request, because one odd username could then block everyone. Meanwhile visitors immediately get `mal_unavailable` with a retry time.
-- MAL documents 403 as "DoS detected", and private lists may return it too. Record the real private-list response, match it exactly, and treat every other 403 as a block. Don't provoke a block to record one.
+- Match the private-list 403 (in [IDEA.md](IDEA.md)) exactly and treat every other 403 as a block. Don't provoke a block to record one.
 - A visitor who would wait over 20 seconds gets `busy`. The site shows progress while waiting.
 - Request lists with `nsfw=true`; otherwise seen anime go missing. Lists over 1,000 entries need more than one request.
 - The Client ID comes from the environment and is never logged.

@@ -37,6 +37,7 @@ Not in the [official docs](https://myanimelist.net/apiconfig/references/api/v2),
 - `/anime/ranking?ranking_type=bypopularity` with `fields` returns full details for 500 anime per request. About 62 requests cover all ~31,000.
 - `recommendations` and `related_anime` are ignored in bulk requests; they need one request per anime.
 - User lists return up to 1,000 entries per request. An unknown user returns 404.
+- A private list returns 403 with `{"message":"Access to this list has been restricted by the owner.","error":"not_permitted"}`. MAL documents 403 as "DoS detected", so a block can return it too.
 - Rate limits are undocumented and inconsistent. 46 requests at about 1 per second went through fine in December 2026, but in the past blocks of 3-8 minutes came after a few minutes of requests, even at one every 5 seconds.
 
 ## Recommendation data
