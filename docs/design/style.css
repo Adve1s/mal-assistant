@@ -31,7 +31,7 @@
   box-sizing: border-box;
 }
 html {
-  scroll-padding-top: 16px;
+  scroll-padding-top: 77px; /* The tabs stay on top. */
 }
 body {
   display: flex;
@@ -267,16 +267,67 @@ form.username small {
   gap: 0 20px;
   align-items: center;
 }
+@media (max-width: 639px) {
+  .list-line span:first-child {
+    flex-basis: 100%;
+  }
+}
+
+/* Stays on screen, so the other tab is never a long scroll away. */
 .bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 8px;
+  border-bottom: 1px solid #4a404b;
+  background: var(--ground);
+}
+.bar .secondary {
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 8px 16px;
+}
+.tabs {
+  display: flex;
+  gap: clamp(18px, 3vw, 32px);
+  align-self: stretch;
+}
+[role="tab"] {
+  min-height: 52px;
+  margin-bottom: -1px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  color: var(--muted);
+  font: clamp(18px, 2.2vw, 24px) / 1.15 var(--display);
+}
+[role="tab"] span {
+  margin-left: 2px;
+  color: var(--muted);
+  font: 15px/1 "Zen Kaku Gothic New", system-ui, sans-serif;
+}
+[role="tab"]:hover {
+  color: var(--paper);
+}
+[role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--paper);
+  color: var(--paper);
+}
+#panel {
+  display: grid;
+  gap: 20px;
+  padding-top: 20px;
+}
+.active-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  align-items: center;
-  margin-block: 20px 24px;
-}
-.bar .jump {
-  margin-left: auto;
-  padding-block: 10px;
 }
 .active-filter {
   min-height: 48px;
@@ -288,14 +339,6 @@ form.username small {
 .active-filter svg {
   margin-left: 8px;
 }
-.new-head {
-  margin-block: 64px 24px;
-}
-.new-head p {
-  margin-top: 8px;
-  color: var(--muted);
-}
-
 /* A pick is a row on phones and a poster with text below on wider screens. */
 .picks {
   display: grid;

@@ -62,20 +62,17 @@
 
       <div class="ask wrap">
         <div class="intro">
-          <h1>Find the anime you should watch next</h1>
-          <p>
-            Tsugimi looks at what you liked on MyAnimeList and picks up to 20 anime you haven’t started, each
-            with the reason it fits you.
-          </p>
+          <h1>What to watch next</h1>
+          <p>Recommendations from your anime list on MyAnimeList. <span style="white-space: nowrap">No sign-up.</span></p>
         </div>
         <form class="username">
           <div class="notice" role="alert" id="message" hidden></div>
           <label for="username">MyAnimeList username</label>
           <input id="username" type="text" maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" />
-          <button class="primary">Get my picks</button>
+          <button class="primary">Show my picks</button>
           <small>
-            By continuing, you agree to the <a href="#privacy">privacy policy</a>. Your list is kept
-            in this browser for 30 days and never stored on our server.
+            By continuing you agree to the <a href="#privacy">privacy policy</a>. Your username, list and
+            hidden anime are kept in this browser for 30 days. The server doesn’t store them.
           </small>
         </form>
       </div>
@@ -83,7 +80,7 @@
     <footer>
       <div class="wrap">
         <p class="muted">
-          Anime data from <a href="https://myanimelist.net">MyAnimeList</a>. Tsugimi is not affiliated
+          Anime data from <a href="https://myanimelist.net">MyAnimeList</a>. Tsugimi isn’t affiliated
           with or endorsed by MyAnimeList.
         </p>
         <a href="#privacy">Privacy policy</a>
@@ -93,13 +90,13 @@
     <script>
       // home.html#user_not_found and so on show each message.
       const messages = {
-        user_not_found: ["No user called “mossy_kettle”", "Check the spelling. It’s the name in your MyAnimeList profile address."],
-        list_private: ["This list is private", "Make your anime list public in your MyAnimeList settings, then try again."],
-        list_empty: ["This list is empty", "Add some anime to it on MyAnimeList, then try again. Five you liked are enough for personal picks."],
-        mal_unavailable: ["MyAnimeList isn’t answering", "This isn’t about your username. Try again in about 4 minutes."],
-        busy: ["Too many people are waiting right now", "Try again in about 30 seconds."],
-        rate_limited: ["Too many tries from your connection", "Try again in about 1 minute."],
-        bad_request: ["That can’t be a MyAnimeList username", "Usernames only have letters, numbers, dashes and underscores."],
+        user_not_found: ["User not found", "There’s no MyAnimeList user called mossy_kettle. Check the spelling and try again."],
+        list_private: ["This list is private", "You can make it public in your MyAnimeList settings, then try again."],
+        list_empty: ["This list is empty", "Add the anime you’ve finished on MyAnimeList, then try again. Picks get personal once you’ve added 5 you liked."],
+        mal_unavailable: ["MyAnimeList isn’t responding", "This isn’t about your username. Try again in about 4 minutes."],
+        busy: ["Tsugimi is busy right now", "Try again in about 30 seconds."],
+        rate_limited: ["Too many requests", "This connection has sent a lot of requests. Try again in about a minute."],
+        bad_request: ["That’s not a valid username", "Usernames can only have letters, numbers, - and _."],
         offline: ["Can’t reach Tsugimi", "Check your internet connection, then try again."],
       };
       function show() {
