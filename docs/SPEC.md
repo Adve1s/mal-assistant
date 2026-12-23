@@ -49,21 +49,28 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 
 **New section**
 - Candidates: not in the model, started on or after 1 January 2025, at least 10,000 list users (*start*; 485 in the December 2026 snapshot). The model covers only about half of winter 2025 and nothing from spring 2025 on, although the dataset runs to July.
-- Rank by `z(log list users) + 0.5 × z(MAL score) + 0.5 × z(similarity)`, where `z` is standardised over the candidates.
+- Rank by `z(log list users) + 0.5 × z(MAL score) + 1 × z(similarity)` (weights: *start*). `z` is standardised over all candidates above, before the visitor's exclusions and filters.
 - Similarity is the average cosine similarity to the liked anime, over genres (weight 0.5, rare genres count more), studios (0.2), source, type and age rating (0.15), and start year (0.1, fading over about 5 years).
 - The reason names shared genres. It must not claim that similar users liked it.
-- On anime hidden from the model this found 47% of favourites, against 42% for popularity and 23% for similarity alone. Outside the 500 most popular: 26%, 22% and 13%. This is a small test (242 users), so treat the weights as a start.
+- The similarity weight trades accuracy for variety. Measured on older anime hidden from the model (242 users, a small test) and on the real candidates:
+
+| Similarity weight | Hits, all | Hits outside the 500 most popular | Picks shared with the unpersonalised top 10 |
+|---|---|---|---|
+| 0 | 40% | 23% | 10 |
+| 0.5 | 47% | 26% | about 8 |
+| 1 | 43% | 26% | about 6 |
+| 2 | 38% | 23% | about 4 |
 
 **Filters**
 - Genre: any of the selected ones.
 - Length: movie; up to 14 episodes; 15 or more. Movies match only "movie", and an unknown episode count matches only "any".
 - Popularity, by the API's `popularity` field (its `rank` field is the score rank): well-known 1-500, lesser-known 501-2,000, hidden gems 2,001+ (*start*).
 - Filters apply to both sections before the top picks are chosen, so a filtered list is as full as possible.
-- Only anime with a positive model score are picks. When fewer than 20 match, show those and say that the filters are narrow.
+- Only anime with a positive model score are picks. When fewer than 20 match, show those and say that the filters are narrow. Hide the New section when nothing in it matches.
 
 **Not interested** hides the anime's whole franchise and lowers similar anime:
 - Main picks: subtract 0.25 (*start*) of its model weights. Anime outside the model have none, so they only get hidden. In tests with disliked anime, 0.25 cut disliked picks by about 14% while hits went from 47% to 46%. Subtracting 1.0 cut hits to 42%.
-- New section: subtract 0.25 (*start*, untested) of its similarity.
+- New section: subtract 0.25 (*start*) × the average similarity to all not-interested anime. Use the average, not the sum: summed, about five clicks reverse the ranking.
 
 **Display**
 - English title first with MAL's title below, or MAL's title alone when there is no English one.
@@ -114,7 +121,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 
 - Every MAL call goes through one client that sends one request at a time. Visitors go ahead of background jobs.
 - Spacing (*start*): 1 second for visitors, 10 seconds for background jobs.
-- On 429, a blocking 403 or repeated timeouts: stop all calls, then try one at growing intervals up to 10 minutes. Meanwhile visitors immediately get `mal_unavailable` with a retry time.
+- On 429, a blocking 403 or repeated timeouts: stop all calls, then try one catalogue request at growing intervals up to 10 minutes. Don't retry with the visitor's request, because one odd username could then block everyone. Meanwhile visitors immediately get `mal_unavailable` with a retry time.
 - MAL documents 403 as "DoS detected", and private lists may return it too. Record the real private-list response, match it exactly, and treat every other 403 as a block. Don't provoke a block to record one.
 - A visitor who would wait over 20 seconds gets `busy`. The site shows progress while waiting.
 - Request lists with `nsfw=true`; otherwise seen anime go missing. Lists over 1,000 entries need more than one request.
@@ -122,7 +129,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 
 ### Catalogue
 
-- SQLite holds the catalogue, relations and job progress, all of which can be fetched again from MAL. No backups.
+- SQLite holds the catalogue, relations and job progress, all of which can be fetched again from MAL. No backups, but keep it on a named Docker volume: without the relations, which take 2 days to fetch, nothing can be recommended.
 - Requests are served from an in-memory copy, swapped in whole after each refresh.
 - Catalogue refresh: daily, about 62 requests, with `nsfw=true`; otherwise entries marked `gray` may be missing.
 - Relations: one request per anime, most popular first, for the recommendable types with a MAL score (about 17,000, so 2 days at 10 seconds each). Then new anime first, unfinished ones weekly and the rest about every 90 days.
@@ -130,9 +137,9 @@ All under `/api/v1`, JSON, usable by a future Android app.
 
 ### Model
 
-- Item-item collaborative filtering (EASE), as in `~/Projects/mal-assistant-research/probe/train.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason.
-- For each liked anime, keep its 400 strongest weights as 8-bit values (9.5 MB in total). Trimming per candidate instead loses accuracy. With only 100, narrow filters run dry: with 5 liked anime, 77% of users had fewer than 20 hidden gems to show, against 1% with 400.
-- Measured by hiding a quarter of each user's ratings, on 3,093 users from the first 3,600 rows of `X.npz`, which training skips:
+- Item-item collaborative filtering (EASE), as in `~/Projects/mal-assistant-research/probe/train.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason. The two anime named must come from different franchises.
+- For each liked anime, keep its 800 largest weights by absolute value, as 8-bit values (19 MB in total). Negative weights matter for accuracy. With 400 (9.5 MB) accuracy is about the same, but genre and popularity filters often leave fewer than 20 picks for short lists.
+- Measured on about 3,000 users left out of training, with a quarter of each user's ratings hidden. A favourite is a hidden anime scored above the average of the visible ratings, from a franchise with no visible rating. A user's result is `favourites in the top 20 / min(20, favourites)`; skip users with fewer than 2 favourites. The second column ranks and counts only anime outside the 500 most popular.
 
 | | All anime | Outside the 500 most popular |
 |---|---|---|
@@ -162,7 +169,7 @@ Dark and poster-led: cover art carries the colour on a quiet background. Designe
 
 | Part | Check |
 |---|---|
-| Model | The evaluation script reports at least 46% and 39% on the users above. A list scored all 10s has liked anime. |
+| Model | The evaluation script reports at least 46% and 39% measured as in the Model section on at least 3,000 users left out of training. A list scored all 10s has liked anime. |
 | Scoring in Go | Matches the training script's output for made-up lists stored as test fixtures. |
 | Product rules | One table-driven test per rule. On the owner's three private lists, run locally: no started franchise, no sequel, no explicit title, one entry per franchise. Attack on Titan and One Punch Man can be recommended. |
 | MAL client | Tests against a fake MAL server: spacing, visitor priority, block and recovery, private, missing, empty and 1,000+ entry lists. |
@@ -185,7 +192,7 @@ Hosting and the MAL jobs come early: the relations take days to fetch, and MAL's
 6. **Training.** Script, title matching fix, evaluation of the model, the "liked" rule and the New formula, model file, test fixtures. Uses the catalogue from PR 3. *Done when* the model check passes from a clean run.
 7. **Scoring.** Load the model, find liked anime, score, give reasons. *Done when* Go matches the fixtures.
 8. **Selection rules.** Franchises, exclusions, planned, filters, not interested. *Done when* the product rule tests and the check on the private lists pass.
-9. **New section and short lists.** *Done when* tests cover each row of the short-list table and the owner finds both sections sensible for the three lists.
+9. **New section and short lists.** *Done when* tests cover each row of the short-list table, the New picks clearly differ between the three lists, and the owner finds both sections sensible for them.
 10. **API.** The three endpoints, validation, size limits, per-IP limits. *Done when* the privacy test passes and picks for a real username come back from the Linode.
 11. **Design.** Mock-ups of home, loading, results and error screens for phone and desktop. *Done when* the owner approves them.
 12. **Website: getting a list.** SvelteKit setup, home, consent, loading, every message, browser storage, "Forget me". *Done when* every error can be shown using the fake MAL server, and the built container serves a file from `_app`.
@@ -200,7 +207,7 @@ PR 11 can be done at any time before 12, and PR 6 at any time between 3 and 7.
 | Before PR | Task |
 |---|---|
 | 2 | Provide a Client ID, and a test account whose list can be switched to private. |
-| 5 | Choose the public name and subdomain, without "MAL" or "MyAnimeList" in either (API agreement, section 17). Add the DNS record. |
+| 5 | Choose the public name and subdomain, without "MAL" or "MyAnimeList" in either (API agreement, section 17). Add the DNS record as "DNS only" (grey cloud): behind Cloudflare's proxy, visitors would share its IP addresses and the per-IP limit. |
 | 15 | Set up forwarding for a contact address at `adveis.dev`. Approve the privacy policy. |
 
 ## Open risks
