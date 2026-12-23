@@ -13,7 +13,7 @@
         <h1 id="heading" aria-live="polite"></h1>
         <p id="note"></p>
         <div class="list-line muted" id="list-line">
-          <span>From mossy_kettle’s list, loaded today</span>
+          <span>From mossy_kettle’s list, loaded <span id="loaded"></span></span>
           <button class="quiet">Refresh list</button>
           <a class="quiet" href="home.html">Change username</a>
         </div>
@@ -113,20 +113,23 @@
         none: { heading: "Nothing matches these filters", note: "Remove a filter to see your picks again.", active: ["Hidden gems", "Racing"] },
         filters: { filters: true },
         hidden: { toast: true },
-        refresh_failed: { notice: ["Couldn’t refresh your list", "MyAnimeList isn’t answering. These picks use the list from 12 December. Try again in about 4 minutes."] },
+        refresh_failed: { loaded: "12 December", notice: ["Couldn’t refresh your list", "MyAnimeList isn’t answering. These picks use the list from 12 December. Try again in about 4 minutes."] },
       };
 
+      let shownBefore = false;
       function show() {
         const name = location.hash.slice(1) || "results";
-        const s = states[name];
-        if (!s) return; // A link within the page.
+        if (!states[name] && shownBefore) return; // A link within the page.
+        const s = states[name] ?? {};
+        shownBefore = true;
         let shown = s.popular ? popularPicks : picks;
         if (name === "narrow") shown = picks.filter((p) => p.facts.startsWith("Movie"));
         if (name === "none") shown = [];
-        if (name === "hidden") shown = picks.filter((p) => p.title !== "Perfect Blue");
+        if (name === "hidden") shown = picks.filter((p) => p.title !== "Perfect Blue").concat(replacementPick);
         $("heading").textContent = s.heading ?? "20 anime to watch next";
         $("note").textContent = s.note ?? "";
         $("note").hidden = !s.note;
+        $("loaded").textContent = s.loaded ?? "today";
         $("list-line").hidden = $("bar").hidden = !!s.loading;
         $("new-section").hidden = $("jump").hidden = !!(s.loading || s.active);
         $("notice").hidden = !s.notice;
@@ -156,11 +159,13 @@
           .join("");
       }
       const common = ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery", "Psychological", "Romance", "School", "Sci-Fi", "Slice of Life", "Sports", "Supernatural"];
-      const showGenres = (list) => ($("genres").innerHTML = list.map((g) => `<label class="option"><input type="checkbox" /><span>${g}</span></label>`).join(""));
-      showGenres(common);
+      const addGenres = (list) => $("genres").insertAdjacentHTML("beforeend", list.map((g) => `<label class="option"><input type="checkbox" /><span>${g}</span></label>`).join(""));
+      addGenres(common);
       $("all-genres").textContent = `Show all ${genres.length} genres`;
       $("all-genres").onclick = () => {
-        showGenres(genres);
+        const first = $("genres").children.length;
+        addGenres(genres.filter((g) => !common.includes(g)));
+        $("genres").children[first].querySelector("input").focus();
         $("all-genres").hidden = true;
       };
       $("open-filters").onclick = () => $("filters").showModal();

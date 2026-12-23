@@ -96,7 +96,7 @@
         user_not_found: ["No user called “mossy_kettle”", "Check the spelling. It’s the name in your MyAnimeList profile address."],
         list_private: ["This list is private", "Make your anime list public in your MyAnimeList settings, then try again."],
         list_empty: ["This list is empty", "Add some anime to it on MyAnimeList, then try again. Five you liked are enough for personal picks."],
-        mal_unavailable: ["MyAnimeList isn’t answering", "Your username is fine. Try again in about 4 minutes."],
+        mal_unavailable: ["MyAnimeList isn’t answering", "This isn’t about your username. Try again in about 4 minutes."],
         busy: ["Too many people are waiting right now", "Try again in about 30 seconds."],
         rate_limited: ["Too many tries from your connection", "Try again in about 1 minute."],
         bad_request: ["That can’t be a MyAnimeList username", "Usernames only have letters, numbers, dashes and underscores."],
@@ -106,7 +106,7 @@
         const found = messages[location.hash.slice(1)];
         const box = document.getElementById("message");
         box.hidden = !found;
-        document.getElementById("username").value = found ? "mossy_kettle" : "";
+        document.getElementById("username").value = !found ? "" : location.hash === "#bad_request" ? "mossy kettle!" : "mossy_kettle";
         if (found) box.innerHTML = `<strong>${found[0]}</strong>${found[1]}`;
       }
       addEventListener("hashchange", show);

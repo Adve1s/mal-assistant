@@ -72,7 +72,7 @@
         link.textContent = name;
         link.onclick = (e) => {
           e.preventDefault();
-          for (const a of nav.children) a.toggleAttribute("aria-current", a === link);
+          for (const a of nav.children) a.ariaCurrent = a === link ? "true" : null;
           // A new frame each time, because a changed hash alone doesn't reload.
           for (const f of document.querySelectorAll("iframe")) {
             const fresh = f.cloneNode();

@@ -89,6 +89,12 @@ a {
   color: var(--muted);
 }
 
+/* Pink can't be seen on the light boxes. */
+.notice :focus-visible,
+.toast :focus-visible {
+  outline-color: var(--ground);
+}
+
 /* Buttons */
 button,
 .button {
@@ -353,6 +359,9 @@ form.username small {
   color: var(--muted);
   font-size: 14px;
   text-decoration-color: transparent;
+}
+.pick .dismiss:hover {
+  text-decoration-color: currentColor;
 }
 @media (min-width: 640px) {
   .picks {

@@ -21,6 +21,8 @@ const picks = [
   {"id": 34798, "title": "Laid-Back Camp", "malTitle": "Yuru Camp△", "facts": "TV, 12 episodes, 2018", "cover": "4/89877.jpg", "because": ["A Place Further Than The Universe", "The Apothecary Diaries"]},
   {"id": 437, "title": "Perfect Blue", "facts": "Movie, 1998", "cover": "1254/134212.jpg", "because": ["Monster", "Ping Pong the Animation"]},
 ];
+// Takes the place of a pick marked "Not interested".
+const replacementPick = {"id": 9756, "title": "Puella Magi Madoka Magica", "malTitle": "Mahou Shoujo Madoka☆Magica", "facts": "TV, 12 episodes, 2011", "cover": "11/55225.webp", "because": ["Made in Abyss", "Steins;Gate"]};
 const newPicks = [
   {"id": 51553, "title": "Witch Hat Atelier", "malTitle": "Tongari Boushi no Atelier", "facts": "TV, 13 episodes, 2026", "cover": "1726/155542.webp", "shares": ["Seinen", "Fantasy"]},
   {"id": 58788, "title": "Journal with Witch", "malTitle": "Ikoku Nikki", "facts": "TV, 13 episodes, 2026", "cover": "1791/154233.webp", "shares": ["Drama"]},
