@@ -53,4 +53,4 @@ Baselines to beat: share of a user's hidden favourites found in the top 20, for 
 | Similar content | 11% | 10% |
 | Item-item collaborative filtering (EASE) | 40% | 38% |
 
-The dataset, a catalogue snapshot and three real lists for testing are in `~/Projects/mal-assistant-research`. The lists are private: keep them out of this repo.
+The dataset, a catalogue snapshot and three real lists for testing are in `~/Projects/research-mal-assistant`. The lists are private: keep them out of this repo.

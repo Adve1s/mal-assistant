@@ -137,7 +137,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 
 ### Model
 
-- Item-item collaborative filtering (EASE), as in `~/Projects/mal-assistant-research/probe/train.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason. The two anime named must come from different franchises.
+- Item-item collaborative filtering (EASE), as in `~/Projects/research-mal-assistant/probe/train.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason. The two anime named must come from different franchises.
 - For each liked anime, keep its 800 largest weights by absolute value, as 8-bit values (19 MB in total). Negative weights matter for accuracy. With 400 (9.5 MB) accuracy is about the same, but genre and popularity filters often leave fewer than 20 picks for short lists.
 - Measured on about 3,000 users left out of training, with a quarter of each user's ratings hidden. A favourite is a hidden anime scored above the average of the visible ratings, from a franchise with no visible rating. A user's result is `favourites in the top 20 / min(20, favourites)`; skip users with fewer than 2 favourites. The second column ranks and counts only anime outside the 500 most popular.
 
