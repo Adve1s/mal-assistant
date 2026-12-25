@@ -16,7 +16,8 @@ SCORING = Path(__file__).parent.parent / "server/internal/scoring"
 MODEL = SCORING / "model.bin"
 FIXTURES = SCORING / "testdata/lists.json"
 
-# The least the model must find (docs/SPEC.md).
+# Below this, something broke. It isn't the goal, which is the best that compare.py can find.
+# Raise it when a better model is adopted.
 MIN_ALL = 0.46
 MIN_LESSER_KNOWN = 0.35
 

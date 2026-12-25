@@ -32,7 +32,7 @@ PRETEND_NEW = ("2023-01-01", "2025-01-01")
 @dataclass(frozen=True)
 class Formula:
     score: float = 0.5
-    similarity: float = 1.0
+    similarity: float = 0.5
     genres: float = 0.5
     studios: float = 0.2
     kind: float = 0.15  # source, type and age rating

@@ -49,10 +49,10 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 
 **New section**
 - Candidates: not in the model, started on or after 1 January 2025, at least 10,000 list users (*start*; 483 in the December 2026 snapshot). The model covers only about half of winter 2025 and nothing from spring 2025 on, although the dataset runs to July.
-- Rank by `z(log list users) + 0.5 × z(MAL score) + 1 × z(similarity)` (weights: *start*). `z` is standardised over all candidates above, before the visitor's exclusions and filters.
+- Rank by `z(log list users) + 0.5 × z(MAL score) + 0.5 × z(similarity)` (weights: *start*). `z` is standardised over all candidates above, before the visitor's exclusions and filters.
 - Similarity is the average cosine similarity to the liked anime, over genres (weight 0.5, rare genres count more), studios (0.2), source, type and age rating (0.15), and start year (0.1, fading over about 5 years).
 - The reason names shared genres. It must not claim that similar users liked it.
-- The similarity weight trades accuracy for variety. Measured on anime from 2023 and 2024 treated as new (1,255 users, 10 picks, about ± 1 point) and on the real candidates. 0.5 looks better than the current 1:
+- The similarity weight trades accuracy for variety. Measured on anime from 2023 and 2024 treated as new (1,255 users, 10 picks, about ± 1 point) and on the real candidates. 0.5 costs almost no hits and finds the most lesser-known anime:
 
 | Similarity weight | Hits, all | Hits outside the 500 most popular | Picks shared with the unpersonalised top 10 |
 |---|---|---|---|
@@ -176,7 +176,7 @@ The mock-ups are in [design/](design/): open `design/index.html` in a browser to
 
 | Part | Check |
 |---|---|
-| Model | The evaluation script reports at least 46% and 35% measured as in the Model section on at least 3,000 users left out of training. A list scored all 10s has liked anime. |
+| Model | The aim is the best result `compare.py` can find, not a fixed number. `train.py` refuses to write a model below 46% and 35%, measured as in the Model section, because that means something broke. A list scored all 10s has liked anime. |
 | Scoring in Go | Matches the training script's output for made-up lists stored as test fixtures. |
 | Product rules | One table-driven test per rule. On the owner's three private lists, run locally: no started franchise, no sequel, no explicit title, one entry per franchise. Attack on Titan and One Punch Man can be recommended. |
 | MAL client | Tests against a fake MAL server: spacing, visitor priority, block and recovery, private, missing, empty and 1,000+ entry lists. |
