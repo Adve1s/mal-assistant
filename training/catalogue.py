@@ -24,6 +24,7 @@ class Anime:
     popularity: int  # 1 is the most popular
     list_users: int
     type: str
+    status: str  # finished_airing, currently_airing or not_yet_aired
     source: str
     rating: str
     genres: list[int]
@@ -37,7 +38,7 @@ def load(path):
     try:
         rows = db.execute("""
             SELECT id, title, english_title, japanese_title, synonyms, start_date, score, popularity,
-                list_users, type, source, rating, genres, studios
+                list_users, type, status, source, rating, genres, studios
             FROM anime ORDER BY popularity, id""").fetchall()
         relations = db.execute("SELECT anime_id, related_id, type FROM relations").fetchall()
     finally:
@@ -46,7 +47,7 @@ def load(path):
     def ids(named):
         return [x["id"] for x in json.loads(named)]
 
-    anime = [Anime(*r[:4], json.loads(r[4]), *r[5:12], ids(r[12]), ids(r[13])) for r in rows]
+    anime = [Anime(*r[:4], json.loads(r[4]), *r[5:13], ids(r[13]), ids(r[14])) for r in rows]
     links = [(a, b) for a, b, kind in relations if kind in FRANCHISE_RELATIONS]
     return anime, franchises([a.id for a in anime], links)
 

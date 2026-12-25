@@ -34,9 +34,10 @@ def main():
     if result.mean_all < MIN_ALL or result.mean_lesser_known < MIN_LESSER_KNOWN:
         sys.exit(f"Not written: the model must find {MIN_ALL:.0%} and {MIN_LESSER_KNOWN:.0%}")
 
+    lists = fixtures.to_json(trained)  # First, so that a failure here leaves both files as they were.
     FIXTURES.parent.mkdir(parents=True, exist_ok=True)
     trained.save(MODEL)
-    fixtures.write(FIXTURES, trained)
+    FIXTURES.write_text(lists)
     print(f"Wrote {MODEL} ({MODEL.stat().st_size / 1e6:.1f} MB) and {FIXTURES}")
 
 

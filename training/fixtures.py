@@ -88,7 +88,5 @@ def make(model):
     return {name: expected(entries, model) for name, entries in LISTS.items()}
 
 
-def write(path, model):
-    # One line for each pick keeps it readable.
-    text = json.dumps(make(model), indent=1)
-    path.write_text(text + "\n")
+def to_json(model):
+    return json.dumps(make(model), indent=1) + "\n"

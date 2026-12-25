@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -18,7 +19,7 @@ from settings import Liked, Settings
 
 
 def anime(id, title="", english="", synonyms=(), start="2020", genres=(), studios=()):
-    return Anime(id, title, english, "", list(synonyms), start, 7.0, id, 1000, "tv", "manga", "pg_13", list(genres), list(studios))
+    return Anime(id, title, english, "", list(synonyms), start, 7.0, id, 1000, "tv", "finished_airing", "manga", "pg_13", list(genres), list(studios))
 
 
 def ratings(rows):
@@ -137,9 +138,14 @@ class NewAnime(unittest.TestCase):
         # Sharing only the common genre counts for less than half.
         self.assertLess(n[2] - 0.1 * np.exp(-1), 0.25)
 
+    def test_unaired_anime_are_no_candidates(self):
+        aired = replace(anime(1, start="2025-02"), list_users=20_000)
+        self.assertTrue(new_anime.is_candidate(aired, "2025"))
+        self.assertFalse(new_anime.is_candidate(replace(aired, status="not_yet_aired"), "2025"))
+
     def test_later_parts(self):
-        a = [anime(1, start="2020"), anime(2, start="2023-01"), anime(3, start="2023-01")]
-        self.assertEqual(new_anime.later_parts(a, [0, 0, 1]).tolist(), [False, True, False])
+        a = [anime(1, start="2020"), anime(2, start="2023-01"), anime(3, start="2023-01"), anime(4, start="2023")]
+        self.assertEqual(new_anime.later_parts(a, [0, 0, 1, 1]).tolist(), [False, True, False, False])
 
 
 class Files(unittest.TestCase):

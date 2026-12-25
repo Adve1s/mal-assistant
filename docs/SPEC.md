@@ -43,12 +43,12 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 | 5-19 | Personal picks, with a note that more ratings improve them. |
 | 20+ | Personal picks. |
 
-- With 3 liked anime the model is hardly better than a popularity list (23% vs 22%). With 5 it finds 27%, with 10 34%, with 20 40%.
+- With 3 liked anime the model is hardly better than a popularity list (23% vs 22%). With 5 it finds 27%, with 10 34%, with 20 40%. This is from an earlier test, so don't compare it with the numbers in the Model section.
 - The popular list and the New section without liked anime both use the New formula without its similarity part.
 - A list with no entries at all gets the `list_empty` message instead.
 
 **New section**
-- Candidates: not in the model, started on or after 1 January 2025, at least 10,000 list users (*start*; 571 in the December 2026 snapshot). The model covers only about half of winter 2025 and nothing from spring 2025 on, although the dataset runs to July.
+- Candidates: not in the model, started on or after 1 January 2025, at least 10,000 list users (*start*; 483 in the December 2026 snapshot). The model covers only about half of winter 2025 and nothing from spring 2025 on, although the dataset runs to July.
 - Rank by `z(log list users) + 0.5 × z(MAL score) + 1 × z(similarity)` (weights: *start*). `z` is standardised over all candidates above, before the visitor's exclusions and filters.
 - Similarity is the average cosine similarity to the liked anime, over genres (weight 0.5, rare genres count more), studios (0.2), source, type and age rating (0.15), and start year (0.1, fading over about 5 years).
 - The reason names shared genres. It must not claim that similar users liked it.
@@ -57,8 +57,8 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 | Similarity weight | Hits, all | Hits outside the 500 most popular | Picks shared with the unpersonalised top 10 |
 |---|---|---|---|
 | 0 | 54% | 30% | 10 |
-| 0.5 | 53% | 32% | about 7 |
-| 1 | 44% | 31% | about 5 |
+| 0.5 | 53% | 32% | about 8 |
+| 1 | 44% | 31% | about 6 |
 | 2 | 37% | 28% | about 3 |
 
 **Filters**
@@ -139,7 +139,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 
 - Item-item collaborative filtering (EASE), in `training/model.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason. The two anime named must come from different franchises. They can be a small part of the score, so the reason also counts the other liked anime with a positive weight: "Because you liked A, B and 14 more", or "A and B" when there are no others.
 - For each liked anime, keep its 800 largest weights by absolute value, as 8-bit values (19 MB in total). Negative weights matter for accuracy. With 400 (9.5 MB) accuracy is about the same, but genre and popularity filters often leave fewer than 20 picks for short lists.
-- Measured on about 8,000 users left out of training, with a quarter of each user's ratings hidden. A favourite is a hidden anime scored above the average of the visible ratings, from a franchise with no visible rating. A user's result is `favourites in the top 20 / min(20, favourites)`; skip users with fewer than 2 favourites. The second column ranks and counts only anime outside the 500 most popular.
+- Measured on about 8,000 users left out of training, with a quarter of each user's ratings hidden. A favourite is a hidden anime scored above the average of the visible ratings, from a franchise with no visible rating. A user's result is `favourites in the top 20 / min(20, favourites)`; skip users with fewer than 2 favourites. The second column ranks and counts only anime outside the 500 most popular, for the same users except those with no favourite there.
 
 | | All anime | Outside the 500 most popular |
 |---|---|---|

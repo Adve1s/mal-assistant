@@ -58,6 +58,7 @@ def load():
             if str(f["key"]) == key:
                 return _from_arrays(f)
     print("Preparing the ratings")
+    DATA.mkdir(exist_ok=True)
     arrays = _prepare() | {"key": np.array(key)}
     # Renamed when complete, so that a stopped run leaves no broken file.
     unfinished = DATA / "unfinished.npz"

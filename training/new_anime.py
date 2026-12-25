@@ -6,7 +6,7 @@ The table also says how many of the real New picks stay the same as without simi
 Uses the committed model, only to know which anime it doesn't cover.
 """
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 import numpy as np
@@ -81,6 +81,7 @@ def z(values):
 def is_candidate(a, since, until="9999"):
     return (
         a.type in TYPES
+        and a.status != "not_yet_aired"
         and since <= a.start_date < until
         and a.list_users >= MIN_LIST_USERS
         and a.rating != "rx"
@@ -90,11 +91,17 @@ def is_candidate(a, since, until="9999"):
 
 def later_parts(anime, franchise):
     """Marks anime with an earlier one in their franchise: roughly those the rule on sequels blocks."""
-    first = {}
+    dates = defaultdict(set)
     for a, f in zip(anime, franchise):
         if a.start_date and a.type in TYPES:
-            first[f] = min(first.get(f, a.start_date), a.start_date)
-    return np.array([a.start_date > first.get(f, a.start_date) for a, f in zip(anime, franchise)])
+            dates[f].add(a.start_date)
+    return np.array([any(_before(d, a.start_date) for d in dates[f]) for a, f in zip(anime, franchise)])
+
+
+def _before(a, b):
+    """Compares only what both dates have: 2023 isn't before 2023-04-01."""
+    n = min(len(a), len(b))
+    return a[:n] < b[:n]
 
 
 def main():

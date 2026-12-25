@@ -60,7 +60,7 @@ def difference(values, base):
 
 def measure(data, settings):
     key = hashlib.sha256((data.key + json.dumps(asdict(settings))).encode())
-    for f in ("model.py", "evaluate.py", "settings.py"):
+    for f in ("model.py", "evaluate.py", "settings.py", "uv.lock"):
         key.update((HERE / f).read_bytes())
     path = RESULTS / f"{key.hexdigest()[:20]}.npy"
     if not path.exists():
