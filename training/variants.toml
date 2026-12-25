@@ -1,0 +1,11 @@
+# Each table is a variant: its name, and the settings that differ from settings.py.
+# The others are compared with the first.
+
+[current]
+
+["trained with the old liked rule"]
+train_correction = 0.8
+
+["old liked rule for both"]
+train_correction = 0.8
+list_correction = 0.8

@@ -26,6 +26,6 @@ docker run --rm -p 127.0.0.1:8080:8080 -e MAL_CLIENT_ID -v mal-assistant-data:/d
 
 The first start loads the catalogue in about 10 minutes and then the relations between anime in about 2 days. `/health/data` says when the data is missing or old.
 
-Run every check with `scripts/check`. [docs/DEPLOY.md](docs/DEPLOY.md) says how to deploy.
+Run every check with `scripts/check`; it needs Go, npm and [uv](https://docs.astral.sh/uv/). [training/README.md](training/README.md) says how to train the recommendation model. [docs/DEPLOY.md](docs/DEPLOY.md) says how to deploy.
 
 This is a from-scratch rewrite of [MyAnimeList-Assistant](https://github.com/Adve1s/MyAnimeList-Assistant), which stays available for reference.

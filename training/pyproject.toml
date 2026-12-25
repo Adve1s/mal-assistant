@@ -1,0 +1,9 @@
+[project]
+name = "training"
+version = "0"
+description = "Trains the recommendation model"
+requires-python = ">=3.13"
+dependencies = ["numpy", "scipy"]
+
+[tool.uv]
+package = false
