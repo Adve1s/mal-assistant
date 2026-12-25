@@ -1,0 +1,2987 @@
+{
+ "scored": {
+  "entries": [
+   {
+    "id": 1,
+    "status": "completed",
+    "score": 9
+   },
+   {
+    "id": 19,
+    "status": "completed",
+    "score": 10
+   },
+   {
+    "id": 457,
+    "status": "completed",
+    "score": 9
+   },
+   {
+    "id": 9253,
+    "status": "completed",
+    "score": 9
+   },
+   {
+    "id": 20,
+    "status": "dropped",
+    "score": 4
+   },
+   {
+    "id": 21,
+    "status": "on_hold",
+    "score": 6
+   },
+   {
+    "id": 4224,
+    "status": "completed",
+    "score": 5
+   },
+   {
+    "id": 1535,
+    "status": "completed",
+    "score": 8
+   }
+  ],
+  "liked": [
+   1,
+   19,
+   457,
+   9253,
+   1535
+  ],
+  "top": [
+   {
+    "id": 5114,
+    "score": 0.304111,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.104166
+     },
+     {
+      "id": 1,
+      "weight": 0.07861
+     },
+     {
+      "id": 1535,
+      "weight": 0.066386
+     },
+     {
+      "id": 19,
+      "weight": 0.028295
+     },
+     {
+      "id": 457,
+      "weight": 0.026654
+     }
+    ],
+    "positive": 5
+   },
+   {
+    "id": 205,
+    "score": 0.181071,
+    "because": [
+     {
+      "id": 1,
+      "weight": 0.113069
+     },
+     {
+      "id": 457,
+      "weight": 0.051258
+     },
+     {
+      "id": 19,
+      "weight": 0.008893
+     },
+     {
+      "id": 9253,
+      "weight": 0.005369
+     },
+     {
+      "id": 1535,
+      "weight": 0.002482
+     }
+    ],
+    "positive": 5
+   },
+   {
+    "id": 30484,
+    "score": 0.143581,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.136382
+     },
+     {
+      "id": 19,
+      "weight": 0.012126
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 9253,
+    "score": 0.13885,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.042847
+     },
+     {
+      "id": 1,
+      "weight": 0.041997
+     },
+     {
+      "id": 1535,
+      "weight": 0.033503
+     },
+     {
+      "id": 457,
+      "weight": 0.020503
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 21939,
+    "score": 0.134911,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.130196
+     },
+     {
+      "id": 19,
+      "weight": 0.003638
+     },
+     {
+      "id": 1,
+      "weight": 0.001077
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 5,
+    "score": 0.131597,
+    "because": [
+     {
+      "id": 1,
+      "weight": 0.13676
+     },
+     {
+      "id": 19,
+      "weight": 0.003234
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 1535,
+    "score": 0.131251,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.062285
+     },
+     {
+      "id": 19,
+      "weight": 0.048506
+     },
+     {
+      "id": 1,
+      "weight": 0.02046
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 2251,
+    "score": 0.130002,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.048183
+     },
+     {
+      "id": 19,
+      "weight": 0.035571
+     },
+     {
+      "id": 1,
+      "weight": 0.025844
+     },
+     {
+      "id": 9253,
+      "weight": 0.020404
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 11061,
+    "score": 0.129137,
+    "because": [
+     {
+      "id": 1535,
+      "weight": 0.048394
+     },
+     {
+      "id": 19,
+      "weight": 0.034762
+     },
+     {
+      "id": 9253,
+      "weight": 0.023625
+     },
+     {
+      "id": 1,
+      "weight": 0.01723
+     },
+     {
+      "id": 457,
+      "weight": 0.005126
+     }
+    ],
+    "positive": 5
+   },
+   {
+    "id": 2001,
+    "score": 0.121568,
+    "because": [
+     {
+      "id": 1,
+      "weight": 0.068918
+     },
+     {
+      "id": 9253,
+      "weight": 0.042955
+     },
+     {
+      "id": 457,
+      "weight": 0.023579
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 30276,
+    "score": 0.119711,
+    "because": [
+     {
+      "id": 1535,
+      "weight": 0.078795
+     },
+     {
+      "id": 1,
+      "weight": 0.026921
+     },
+     {
+      "id": 457,
+      "weight": 0.017428
+     },
+     {
+      "id": 9253,
+      "weight": 0.017182
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 199,
+    "score": 0.116923,
+    "because": [
+     {
+      "id": 1,
+      "weight": 0.04092
+     },
+     {
+      "id": 1535,
+      "weight": 0.027919
+     },
+     {
+      "id": 457,
+      "weight": 0.027679
+     },
+     {
+      "id": 9253,
+      "weight": 0.020404
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 13601,
+    "score": 0.114665,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.040807
+     },
+     {
+      "id": 19,
+      "weight": 0.02587
+     },
+     {
+      "id": 457,
+      "weight": 0.020503
+     },
+     {
+      "id": 1,
+      "weight": 0.015076
+     },
+     {
+      "id": 1535,
+      "weight": 0.012409
+     }
+    ],
+    "positive": 5
+   },
+   {
+    "id": 1,
+    "score": 0.111129,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.035438
+     },
+     {
+      "id": 457,
+      "weight": 0.034856
+     },
+     {
+      "id": 19,
+      "weight": 0.031529
+     },
+     {
+      "id": 1535,
+      "weight": 0.009306
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 16498,
+    "score": 0.110046,
+    "because": [
+     {
+      "id": 1535,
+      "weight": 0.076933
+     },
+     {
+      "id": 9253,
+      "weight": 0.036512
+     },
+     {
+      "id": 1,
+      "weight": 0.001077
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 245,
+    "score": 0.099363,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.044464
+     },
+     {
+      "id": 457,
+      "weight": 0.03383
+     },
+     {
+      "id": 1,
+      "weight": 0.016153
+     },
+     {
+      "id": 9253,
+      "weight": 0.004296
+     },
+     {
+      "id": 1535,
+      "weight": 0.00062
+     }
+    ],
+    "positive": 5
+   },
+   {
+    "id": 24701,
+    "score": 0.0991,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.094315
+     },
+     {
+      "id": 19,
+      "weight": 0.004042
+     },
+     {
+      "id": 9253,
+      "weight": 0.002148
+     },
+     {
+      "id": 1,
+      "weight": 0.001077
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 19,
+    "score": 0.091353,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.044082
+     },
+     {
+      "id": 9253,
+      "weight": 0.01933
+     },
+     {
+      "id": 1,
+      "weight": 0.016153
+     },
+     {
+      "id": 1535,
+      "weight": 0.011788
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 30,
+    "score": 0.087974,
+    "because": [
+     {
+      "id": 1,
+      "weight": 0.052766
+     },
+     {
+      "id": 19,
+      "weight": 0.01819
+     },
+     {
+      "id": 9253,
+      "weight": 0.011813
+     },
+     {
+      "id": 1535,
+      "weight": 0.009306
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 10863,
+    "score": 0.086037,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.088058
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 22535,
+    "score": 0.084643,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.037592
+     },
+     {
+      "id": 1535,
+      "weight": 0.02854
+     },
+     {
+      "id": 9253,
+      "weight": 0.01933
+     },
+     {
+      "id": 1,
+      "weight": 0.004307
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 1575,
+    "score": 0.080049,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.034364
+     },
+     {
+      "id": 1535,
+      "weight": 0.027919
+     },
+     {
+      "id": 1,
+      "weight": 0.013999
+     },
+     {
+      "id": 19,
+      "weight": 0.008893
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 164,
+    "score": 0.07979,
+    "because": [
+     {
+      "id": 1,
+      "weight": 0.045228
+     },
+     {
+      "id": 457,
+      "weight": 0.032805
+     },
+     {
+      "id": 9253,
+      "weight": 0.004296
+     },
+     {
+      "id": 19,
+      "weight": 0.002425
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 31043,
+    "score": 0.076202,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.03329
+     },
+     {
+      "id": 1535,
+      "weight": 0.017993
+     },
+     {
+      "id": 19,
+      "weight": 0.017381
+     },
+     {
+      "id": 1,
+      "weight": 0.007538
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 33,
+    "score": 0.075466,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.051335
+     },
+     {
+      "id": 1,
+      "weight": 0.013999
+     },
+     {
+      "id": 457,
+      "weight": 0.010252
+     },
+     {
+      "id": 1535,
+      "weight": 0.003102
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 28223,
+    "score": 0.070794,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.024604
+     },
+     {
+      "id": 1535,
+      "weight": 0.018613
+     },
+     {
+      "id": 9253,
+      "weight": 0.009665
+     },
+     {
+      "id": 19,
+      "weight": 0.009297
+     },
+     {
+      "id": 1,
+      "weight": 0.008615
+     }
+    ],
+    "positive": 5
+   },
+   {
+    "id": 21,
+    "score": 0.064454,
+    "because": [
+     {
+      "id": 1535,
+      "weight": 0.025438
+     },
+     {
+      "id": 19,
+      "weight": 0.016573
+     },
+     {
+      "id": 1,
+      "weight": 0.013999
+     },
+     {
+      "id": 9253,
+      "weight": 0.005369
+     },
+     {
+      "id": 457,
+      "weight": 0.003075
+     }
+    ],
+    "positive": 5
+   },
+   {
+    "id": 23273,
+    "score": 0.063697,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.048324
+     },
+     {
+      "id": 1,
+      "weight": 0.012922
+     },
+     {
+      "id": 1535,
+      "weight": 0.004343
+     },
+     {
+      "id": 19,
+      "weight": 0.003234
+     }
+    ],
+    "positive": 4
+   },
+   {
+    "id": 1210,
+    "score": 0.062927,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.031529
+     },
+     {
+      "id": 457,
+      "weight": 0.012302
+     },
+     {
+      "id": 9253,
+      "weight": 0.010739
+     },
+     {
+      "id": 1535,
+      "weight": 0.006204
+     },
+     {
+      "id": 1,
+      "weight": 0.002154
+     }
+    ],
+    "positive": 5
+   },
+   {
+    "id": 11577,
+    "score": 0.062526,
+    "because": [
+     {
+      "id": 9253,
+      "weight": 0.069802
+     },
+     {
+      "id": 19,
+      "weight": 0.00283
+     }
+    ],
+    "positive": 2
+   }
+  ]
+ },
+ "on the limit": {
+  "entries": [
+   {
+    "id": 5114,
+    "status": "completed",
+    "score": 9
+   },
+   {
+    "id": 1575,
+    "status": "completed",
+    "score": 8
+   },
+   {
+    "id": 16498,
+    "status": "watching",
+    "score": 9
+   },
+   {
+    "id": 1535,
+    "status": "completed",
+    "score": 7
+   }
+  ],
+  "liked": [
+   5114,
+   1575,
+   16498
+  ],
+  "top": [
+   {
+    "id": 2904,
+    "score": 0.676971,
+    "because": [
+     {
+      "id": 1575,
+      "weight": 0.663776
+     },
+     {
+      "id": 5114,
+      "weight": 0.019904
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 1535,
+    "score": 0.266911,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.105659
+     },
+     {
+      "id": 1575,
+      "weight": 0.083625
+     },
+     {
+      "id": 5114,
+      "weight": 0.077627
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 25777,
+    "score": 0.208763,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.212995
+     },
+     {
+      "id": 5114,
+      "weight": 0.000995
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 121,
+    "score": 0.152136,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.126393
+     },
+     {
+      "id": 1575,
+      "weight": 0.01568
+     },
+     {
+      "id": 16498,
+      "weight": 0.010063
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 9253,
+    "score": 0.151006,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.06668
+     },
+     {
+      "id": 1575,
+      "weight": 0.057492
+     },
+     {
+      "id": 16498,
+      "weight": 0.026834
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 11061,
+    "score": 0.137568,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.096536
+     },
+     {
+      "id": 1575,
+      "weight": 0.020906
+     },
+     {
+      "id": 16498,
+      "weight": 0.020125
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 30276,
+    "score": 0.124948,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.062699
+     },
+     {
+      "id": 16498,
+      "weight": 0.057022
+     },
+     {
+      "id": 1575,
+      "weight": 0.005227
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 5114,
+    "score": 0.107611,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.055345
+     },
+     {
+      "id": 1575,
+      "weight": 0.052266
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 38524,
+    "score": 0.091678,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.093919
+     },
+     {
+      "id": 5114,
+      "weight": 0.002986
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 2001,
+    "score": 0.080682,
+    "because": [
+     {
+      "id": 1575,
+      "weight": 0.041813
+     },
+     {
+      "id": 5114,
+      "weight": 0.033838
+     },
+     {
+      "id": 16498,
+      "weight": 0.005031
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 16498,
+    "score": 0.072908,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.046775
+     },
+     {
+      "id": 1575,
+      "weight": 0.026133
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 21,
+    "score": 0.071188,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.040804
+     },
+     {
+      "id": 16498,
+      "weight": 0.025157
+     },
+     {
+      "id": 1575,
+      "weight": 0.005227
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 35760,
+    "score": 0.068191,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.077148
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 1,
+    "score": 0.063701,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.042795
+     },
+     {
+      "id": 1575,
+      "weight": 0.020906
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 23755,
+    "score": 0.06198,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.036823
+     },
+     {
+      "id": 16498,
+      "weight": 0.025157
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 40028,
+    "score": 0.058636,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.060376
+     },
+     {
+      "id": 1575,
+      "weight": 0.005227
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 38000,
+    "score": 0.056521,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.057022
+     },
+     {
+      "id": 5114,
+      "weight": 0.009952
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 23273,
+    "score": 0.054659,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.023885
+     },
+     {
+      "id": 1575,
+      "weight": 0.01568
+     },
+     {
+      "id": 16498,
+      "weight": 0.015094
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 32281,
+    "score": 0.054645,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.032842
+     },
+     {
+      "id": 16498,
+      "weight": 0.021803
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 11757,
+    "score": 0.05449,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.045282
+     },
+     {
+      "id": 1575,
+      "weight": 0.005227
+     },
+     {
+      "id": 5114,
+      "weight": 0.003981
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 31964,
+    "score": 0.053926,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.046959
+     },
+     {
+      "id": 5114,
+      "weight": 0.006967
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 22535,
+    "score": 0.051297,
+    "because": [
+     {
+      "id": 1575,
+      "weight": 0.020906
+     },
+     {
+      "id": 16498,
+      "weight": 0.018448
+     },
+     {
+      "id": 5114,
+      "weight": 0.011943
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 199,
+    "score": 0.050727,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.035828
+     },
+     {
+      "id": 16498,
+      "weight": 0.020125
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 19815,
+    "score": 0.048367,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.02348
+     },
+     {
+      "id": 1575,
+      "weight": 0.020906
+     },
+     {
+      "id": 5114,
+      "weight": 0.003981
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 13601,
+    "score": 0.04408,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.018448
+     },
+     {
+      "id": 1575,
+      "weight": 0.01568
+     },
+     {
+      "id": 5114,
+      "weight": 0.009952
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 22319,
+    "score": 0.041497,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.040251
+     },
+     {
+      "id": 1575,
+      "weight": 0.005227
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 20,
+    "score": 0.038032,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.026834
+     },
+     {
+      "id": 5114,
+      "weight": 0.005971
+     },
+     {
+      "id": 1575,
+      "weight": 0.005227
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 37521,
+    "score": 0.036266,
+    "because": [
+     {
+      "id": 5114,
+      "weight": 0.018909
+     },
+     {
+      "id": 1575,
+      "weight": 0.01568
+     },
+     {
+      "id": 16498,
+      "weight": 0.001677
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 32182,
+    "score": 0.035013,
+    "because": [
+     {
+      "id": 1575,
+      "weight": 0.01568
+     },
+     {
+      "id": 5114,
+      "weight": 0.010947
+     },
+     {
+      "id": 16498,
+      "weight": 0.008386
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 25781,
+    "score": 0.034601,
+    "because": [
+     {
+      "id": 16498,
+      "weight": 0.031865
+     },
+     {
+      "id": 5114,
+      "weight": 0.007962
+     }
+    ],
+    "positive": 2
+   }
+  ]
+ },
+ "all 10s": {
+  "entries": [
+   {
+    "id": 5680,
+    "status": "completed",
+    "score": 10
+   },
+   {
+    "id": 7791,
+    "status": "completed",
+    "score": 10
+   },
+   {
+    "id": 4224,
+    "status": "completed",
+    "score": 10
+   }
+  ],
+  "liked": [
+   5680,
+   7791,
+   4224
+  ],
+  "top": [
+   {
+    "id": 5680,
+    "score": 0.594056,
+    "because": [
+     {
+      "id": 7791,
+      "weight": 0.584631
+     },
+     {
+      "id": 4224,
+      "weight": 0.009425
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 9617,
+    "score": 0.416432,
+    "because": [
+     {
+      "id": 7791,
+      "weight": 0.354461
+     },
+     {
+      "id": 5680,
+      "weight": 0.061029
+     },
+     {
+      "id": 4224,
+      "weight": 0.000942
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 7791,
+    "score": 0.407928,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.407928
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 6862,
+    "score": 0.107837,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.099573
+     },
+     {
+      "id": 7791,
+      "weight": 0.009207
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 9989,
+    "score": 0.074088,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.059848
+     },
+     {
+      "id": 5680,
+      "weight": 0.009636
+     },
+     {
+      "id": 7791,
+      "weight": 0.004603
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 14741,
+    "score": 0.072278,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.041756
+     },
+     {
+      "id": 4224,
+      "weight": 0.025919
+     },
+     {
+      "id": 7791,
+      "weight": 0.004603
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 1887,
+    "score": 0.064411,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.041756
+     },
+     {
+      "id": 7791,
+      "weight": 0.018414
+     },
+     {
+      "id": 4224,
+      "weight": 0.004241
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 23273,
+    "score": 0.063378,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.05278
+     },
+     {
+      "id": 7791,
+      "weight": 0.01381
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 6547,
+    "score": 0.063371,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.03393
+     },
+     {
+      "id": 7791,
+      "weight": 0.023017
+     },
+     {
+      "id": 5680,
+      "weight": 0.006424
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 10165,
+    "score": 0.057173,
+    "because": [
+     {
+      "id": 7791,
+      "weight": 0.02762
+     },
+     {
+      "id": 5680,
+      "weight": 0.022484
+     },
+     {
+      "id": 4224,
+      "weight": 0.007069
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 28851,
+    "score": 0.056629,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.040998
+     },
+     {
+      "id": 7791,
+      "weight": 0.009207
+     },
+     {
+      "id": 5680,
+      "weight": 0.006424
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 12189,
+    "score": 0.056164,
+    "because": [
+     {
+      "id": 7791,
+      "weight": 0.041431
+     },
+     {
+      "id": 5680,
+      "weight": 0.012848
+     },
+     {
+      "id": 4224,
+      "weight": 0.001885
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 9734,
+    "score": 0.048387,
+    "because": [
+     {
+      "id": 7791,
+      "weight": 0.064447
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 7054,
+    "score": 0.043499,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.029689
+     },
+     {
+      "id": 7791,
+      "weight": 0.01381
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 2167,
+    "score": 0.041138,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.025696
+     },
+     {
+      "id": 4224,
+      "weight": 0.010839
+     },
+     {
+      "id": 7791,
+      "weight": 0.004603
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 849,
+    "score": 0.040196,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.025696
+     },
+     {
+      "id": 4224,
+      "weight": 0.009896
+     },
+     {
+      "id": 7791,
+      "weight": 0.004603
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 9756,
+    "score": 0.039276,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.028908
+     },
+     {
+      "id": 4224,
+      "weight": 0.010367
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 18679,
+    "score": 0.03709,
+    "because": [
+     {
+      "id": 7791,
+      "weight": 0.018414
+     },
+     {
+      "id": 4224,
+      "weight": 0.012252
+     },
+     {
+      "id": 5680,
+      "weight": 0.006424
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 13759,
+    "score": 0.036975,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.046182
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 33206,
+    "score": 0.036942,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.03212
+     },
+     {
+      "id": 4224,
+      "weight": 0.009425
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 4224,
+    "score": 0.035332,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.035332
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 27989,
+    "score": 0.033489,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.025696
+     },
+     {
+      "id": 7791,
+      "weight": 0.009207
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 4181,
+    "score": 0.033327,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.027332
+     },
+     {
+      "id": 7791,
+      "weight": 0.009207
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 11553,
+    "score": 0.032516,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.032516
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 47917,
+    "score": 0.030322,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.028908
+     },
+     {
+      "id": 4224,
+      "weight": 0.001414
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 5081,
+    "score": 0.030242,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.022484
+     },
+     {
+      "id": 4224,
+      "weight": 0.016965
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 2001,
+    "score": 0.029877,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.01885
+     },
+     {
+      "id": 5680,
+      "weight": 0.006424
+     },
+     {
+      "id": 7791,
+      "weight": 0.004603
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 34798,
+    "score": 0.029421,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.019272
+     },
+     {
+      "id": 7791,
+      "weight": 0.009207
+     },
+     {
+      "id": 4224,
+      "weight": 0.000942
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 11887,
+    "score": 0.028588,
+    "because": [
+     {
+      "id": 5680,
+      "weight": 0.019272
+     },
+     {
+      "id": 4224,
+      "weight": 0.004712
+     },
+     {
+      "id": 7791,
+      "weight": 0.004603
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 19815,
+    "score": 0.028493,
+    "because": [
+     {
+      "id": 4224,
+      "weight": 0.0377
+     }
+    ],
+    "positive": 1
+   }
+  ]
+ },
+ "unscored": {
+  "entries": [
+   {
+    "id": 2167,
+    "status": "completed",
+    "score": 0
+   },
+   {
+    "id": 33352,
+    "status": "watching",
+    "score": 0
+   },
+   {
+    "id": 32281,
+    "status": "completed",
+    "score": 0
+   },
+   {
+    "id": 20,
+    "status": "dropped",
+    "score": 0
+   },
+   {
+    "id": 21,
+    "status": "on_hold",
+    "score": 0
+   },
+   {
+    "id": 5114,
+    "status": "plan_to_watch",
+    "score": 0
+   }
+  ],
+  "liked": [
+   2167,
+   33352,
+   32281
+  ],
+  "top": [
+   {
+    "id": 4181,
+    "score": 0.587598,
+    "because": [
+     {
+      "id": 2167,
+      "weight": 0.577219
+     },
+     {
+      "id": 32281,
+      "weight": 0.00648
+     },
+     {
+      "id": 33352,
+      "weight": 0.003898
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 28851,
+    "score": 0.32996,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.27434
+     },
+     {
+      "id": 33352,
+      "weight": 0.06471
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 23273,
+    "score": 0.147336,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.093557
+     },
+     {
+      "id": 32281,
+      "weight": 0.058324
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 6547,
+    "score": 0.106829,
+    "because": [
+     {
+      "id": 2167,
+      "weight": 0.099991
+     },
+     {
+      "id": 33352,
+      "weight": 0.004678
+     },
+     {
+      "id": 32281,
+      "weight": 0.00216
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 37095,
+    "score": 0.09447,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.099015
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 37987,
+    "score": 0.093736,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.095896
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 38826,
+    "score": 0.083778,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.082086
+     },
+     {
+      "id": 33352,
+      "weight": 0.006237
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 4059,
+    "score": 0.081031,
+    "because": [
+     {
+      "id": 2167,
+      "weight": 0.081811
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 199,
+    "score": 0.069661,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.062644
+     },
+     {
+      "id": 33352,
+      "weight": 0.007017
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 37779,
+    "score": 0.067844,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.039762
+     },
+     {
+      "id": 32281,
+      "weight": 0.028082
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 9989,
+    "score": 0.067294,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.027287
+     },
+     {
+      "id": 2167,
+      "weight": 0.022725
+     },
+     {
+      "id": 32281,
+      "weight": 0.017281
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 39741,
+    "score": 0.064935,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.06471
+     },
+     {
+      "id": 2167,
+      "weight": 0.004545
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 31043,
+    "score": 0.064368,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.032402
+     },
+     {
+      "id": 33352,
+      "weight": 0.031965
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 1535,
+    "score": 0.063026,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.062644
+     },
+     {
+      "id": 2167,
+      "weight": 0.013635
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 4224,
+    "score": 0.052751,
+    "because": [
+     {
+      "id": 2167,
+      "weight": 0.031815
+     },
+     {
+      "id": 32281,
+      "weight": 0.010801
+     },
+     {
+      "id": 33352,
+      "weight": 0.010135
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 37450,
+    "score": 0.04439,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.024949
+     },
+     {
+      "id": 32281,
+      "weight": 0.019441
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 30276,
+    "score": 0.042263,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.056164
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 9253,
+    "score": 0.041959,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.027287
+     },
+     {
+      "id": 32281,
+      "weight": 0.023762
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 38000,
+    "score": 0.040914,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.023762
+     },
+     {
+      "id": 33352,
+      "weight": 0.017152
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 36098,
+    "score": 0.039955,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.025922
+     },
+     {
+      "id": 33352,
+      "weight": 0.014034
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 431,
+    "score": 0.037996,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.031965
+     },
+     {
+      "id": 32281,
+      "weight": 0.015121
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 5114,
+    "score": 0.037167,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.034562
+     },
+     {
+      "id": 33352,
+      "weight": 0.011695
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 34599,
+    "score": 0.037084,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.026508
+     },
+     {
+      "id": 32281,
+      "weight": 0.015121
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 32281,
+    "score": 0.036262,
+    "because": [
+     {
+      "id": 33352,
+      "weight": 0.049897
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 16498,
+    "score": 0.035548,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.019441
+     },
+     {
+      "id": 2167,
+      "weight": 0.00909
+     },
+     {
+      "id": 33352,
+      "weight": 0.007017
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 19815,
+    "score": 0.034815,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.017281
+     },
+     {
+      "id": 2167,
+      "weight": 0.013635
+     },
+     {
+      "id": 33352,
+      "weight": 0.003898
+     }
+    ],
+    "positive": 3
+   },
+   {
+    "id": 1530,
+    "score": 0.0342,
+    "because": [
+     {
+      "id": 2167,
+      "weight": 0.03636
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 849,
+    "score": 0.031815,
+    "because": [
+     {
+      "id": 2167,
+      "weight": 0.031815
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 31240,
+    "score": 0.03031,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.021602
+     },
+     {
+      "id": 33352,
+      "weight": 0.013254
+     }
+    ],
+    "positive": 2
+   },
+   {
+    "id": 33352,
+    "score": 0.030242,
+    "because": [
+     {
+      "id": 32281,
+      "weight": 0.030242
+     }
+    ],
+    "positive": 1
+   }
+  ]
+ },
+ "scored but planned": {
+  "entries": [
+   {
+    "id": 1,
+    "status": "completed",
+    "score": 6
+   },
+   {
+    "id": 457,
+    "status": "completed",
+    "score": 7
+   },
+   {
+    "id": 20,
+    "status": "plan_to_watch",
+    "score": 1
+   },
+   {
+    "id": 21,
+    "status": "plan_to_watch",
+    "score": 2
+   }
+  ],
+  "liked": [
+   457
+  ],
+  "top": [
+   {
+    "id": 21939,
+    "score": 0.130196,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.130196
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 24701,
+    "score": 0.094315,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.094315
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 21329,
+    "score": 0.062535,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.062535
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 205,
+    "score": 0.051258,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.051258
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 2251,
+    "score": 0.048183,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.048183
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 19,
+    "score": 0.044082,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.044082
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 1,
+    "score": 0.034856,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.034856
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 245,
+    "score": 0.03383,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.03383
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 164,
+    "score": 0.032805,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.032805
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 199,
+    "score": 0.027679,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.027679
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 5114,
+    "score": 0.026654,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.026654
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 4081,
+    "score": 0.025629,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.025629
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 22789,
+    "score": 0.025629,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.025629
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 28223,
+    "score": 0.024604,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.024604
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 2001,
+    "score": 0.023579,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.023579
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 2025,
+    "score": 0.023579,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.023579
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 10165,
+    "score": 0.023579,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.023579
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 431,
+    "score": 0.020503,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.020503
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 486,
+    "score": 0.020503,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.020503
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 9253,
+    "score": 0.020503,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.020503
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 13601,
+    "score": 0.020503,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.020503
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 263,
+    "score": 0.018453,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.018453
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 2246,
+    "score": 0.018453,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.018453
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 7785,
+    "score": 0.018453,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.018453
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 44,
+    "score": 0.017428,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.017428
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 918,
+    "score": 0.017428,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.017428
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 30276,
+    "score": 0.017428,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.017428
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 2966,
+    "score": 0.016403,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.016403
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 17074,
+    "score": 0.016403,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.016403
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 121,
+    "score": 0.015377,
+    "because": [
+     {
+      "id": 457,
+      "weight": 0.015377
+     }
+    ],
+    "positive": 1
+   }
+  ]
+ },
+ "not in the model": {
+  "entries": [
+   {
+    "id": 999999999,
+    "status": "completed",
+    "score": 10
+   },
+   {
+    "id": 1,
+    "status": "completed",
+    "score": 8
+   },
+   {
+    "id": 9253,
+    "status": "completed",
+    "score": 7
+   },
+   {
+    "id": 19,
+    "status": "completed",
+    "score": 9
+   }
+  ],
+  "liked": [
+   19
+  ],
+  "top": [
+   {
+    "id": 33,
+    "score": 0.051335,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.051335
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 1535,
+    "score": 0.048506,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.048506
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 437,
+    "score": 0.046485,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.046485
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 245,
+    "score": 0.044464,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.044464
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 9253,
+    "score": 0.042847,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.042847
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 37521,
+    "score": 0.041634,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.041634
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 22535,
+    "score": 0.037592,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.037592
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 2251,
+    "score": 0.035571,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.035571
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 11061,
+    "score": 0.034762,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.034762
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 23283,
+    "score": 0.033954,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.033954
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 1,
+    "score": 0.031529,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.031529
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 1210,
+    "score": 0.031529,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.031529
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 6114,
+    "score": 0.03072,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.03072
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 5114,
+    "score": 0.028295,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.028295
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 578,
+    "score": 0.027891,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.027891
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 339,
+    "score": 0.027487,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.027487
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 457,
+    "score": 0.027487,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.027487
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 35737,
+    "score": 0.026274,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.026274
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 13601,
+    "score": 0.02587,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.02587
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 820,
+    "score": 0.02304,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.02304
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 877,
+    "score": 0.021019,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.021019
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 263,
+    "score": 0.020615,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.020615
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 32998,
+    "score": 0.020211,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.020211
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 239,
+    "score": 0.018998,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.018998
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 30,
+    "score": 0.01819,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.01819
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 323,
+    "score": 0.017785,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.017785
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 31043,
+    "score": 0.017381,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.017381
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 49387,
+    "score": 0.017381,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.017381
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 21,
+    "score": 0.016573,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.016573
+     }
+    ],
+    "positive": 1
+   },
+   {
+    "id": 790,
+    "score": 0.016573,
+    "because": [
+     {
+      "id": 19,
+      "weight": 0.016573
+     }
+    ],
+    "positive": 1
+   }
+  ]
+ },
+ "nothing liked": {
+  "entries": [
+   {
+    "id": 20,
+    "status": "dropped",
+    "score": 0
+   },
+   {
+    "id": 5114,
+    "status": "plan_to_watch",
+    "score": 0
+   }
+  ],
+  "liked": [],
+  "top": []
+ }
+}

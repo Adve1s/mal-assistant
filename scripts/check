@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every check on every Go module and npm package in the repo, and on the Caddy site file.
+# Runs every check on every Go module, npm package and Python project in the repo, and on the Caddy site file.
 # scripts/check --fix formats the code first.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -67,6 +67,7 @@ check_site_file() {
 
 mapfile -t go_modules < <(dirs_with go.mod)
 mapfile -t npm_packages < <(dirs_with package.json)
+mapfile -t python_projects < <(dirs_with pyproject.toml)
 
 for dir in "${go_modules[@]}"; do
   $fix && run "$dir" run_gofmt -w
@@ -80,6 +81,10 @@ for dir in "${npm_packages[@]}"; do
   for script in lint check test; do
     run "$dir" npm run --silent "$script"
   done
+done
+
+for dir in "${python_projects[@]}"; do
+  run "$dir" uv run --locked python -m unittest
 done
 
 run deploy check_site_file
