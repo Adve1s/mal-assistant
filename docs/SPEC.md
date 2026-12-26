@@ -31,6 +31,7 @@ Numbers marked *start* are starting values to tune.
 - Never: rating `rx`, or the genres Hentai or Erotica. The API's `nsfw` field is not enough: 2 `rx` titles in the model are marked `white`.
 - Not if any entry in its franchise is on the list with a status other than plan-to-watch.
 - Not if anything reachable through its prequel, parent story and full story links started airing earlier. Follow the links all the way. The date matters because many famous series have a prequel made later: a plain "has a prequel" rule would block Attack on Titan and One Punch Man.
+- Previews don't block, but what is behind them does. A preview is a promo or music video, or a single episode, not a movie, that aired at most 90 days before a series of more or unknown episodes and has less than half its list users. Without this, Assassination Classroom and Nichijou would be blocked.
 - One entry per franchise: the highest-scoring one.
 - Not if its relations haven't been fetched yet.
 

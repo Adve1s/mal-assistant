@@ -71,6 +71,38 @@ func TestEarlierInFranchise(t *testing.T) {
 	}
 }
 
+func TestPreviews(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		change func(series, preview *Anime)
+		want   bool // Whether the series is recommendable.
+	}{
+		{"preview", func(series, preview *Anime) {}, true},
+		{"90 days before", func(series, preview *Anime) { preview.StartDate = "2014-10-12" }, true},
+		{"91 days before", func(series, preview *Anime) { preview.StartDate = "2014-10-11" }, false},
+		{"unknown day", func(series, preview *Anime) { preview.StartDate = "2014-12" }, false},
+		{"two episodes", func(series, preview *Anime) { preview.Episodes = 2 }, false},
+		{"unknown number of episodes", func(series, preview *Anime) { preview.Episodes = 0 }, false},
+		{"movie", func(series, preview *Anime) { preview.Type = "movie" }, false},
+		{"half as popular", func(series, preview *Anime) { preview.ListUsers = 500 }, false},
+		{"before a single episode", func(series, preview *Anime) { series.Episodes = 1 }, false},
+		{"old promo video", func(series, preview *Anime) { preview.Type, preview.StartDate = "pv", "2010" }, true},
+		{"old music video", func(series, preview *Anime) { preview.Type, preview.StartDate = "music", "2010" }, true},
+		{"of a sequel", func(series, preview *Anime) { preview.Relations = []Relation{{3, "prequel"}} }, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			series, preview := aired(1, "2015-01-10", Relation{2, "prequel"}), aired(2, "2014-11-09")
+			series.Episodes, series.ListUsers = 22, 1000
+			preview.Type, preview.Episodes, preview.ListUsers = "special", 1, 499
+			test.change(series, preview)
+			NewSnapshot(time.Time{}, []*Anime{series, preview, aired(3, "2012-01-01")}, nil)
+			if series.Recommendable != test.want {
+				t.Errorf("got %v, want %v", series.Recommendable, test.want)
+			}
+		})
+	}
+}
+
 func TestFranchise(t *testing.T) {
 	for relation, want := range map[string]bool{
 		"sequel": true, "prequel": true, "side_story": true, "parent_story": true, "summary": true, "full_story": true, "alternative_version": true,
