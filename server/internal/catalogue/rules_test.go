@@ -1,0 +1,91 @@
+package catalogue
+
+import (
+	"testing"
+	"time"
+)
+
+// aired returns an anime that may be recommended.
+func aired(id int, startDate string, relations ...Relation) *Anime {
+	return &Anime{ID: id, StartDate: startDate, Type: "tv", Status: "finished_airing", Rating: "r", RelationsKnown: true, Relations: relations}
+}
+
+func TestRecommendable(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		change func(a *Anime)
+		want   bool
+	}{
+		{"nothing special", func(a *Anime) {}, true},
+		{"airing", func(a *Anime) { a.Status = "currently_airing" }, true},
+		{"not aired", func(a *Anime) { a.Status = "not_yet_aired" }, false},
+		{"TV special", func(a *Anime) { a.Type = "tv_special" }, true},
+		{"music", func(a *Anime) { a.Type = "music" }, false},
+		{"rx", func(a *Anime) { a.Rating = "rx" }, false},
+		{"Ecchi", func(a *Anime) { a.Genres = []int{1, 9} }, true},
+		{"Hentai", func(a *Anime) { a.Genres = []int{1, 12} }, false},
+		{"Erotica", func(a *Anime) { a.Genres = []int{49} }, false},
+		{"relations not fetched", func(a *Anime) { a.RelationsKnown = false }, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			a := aired(1, "2013-04-07")
+			test.change(a)
+			NewSnapshot(time.Time{}, []*Anime{a}, nil)
+			if a.Recommendable != test.want {
+				t.Errorf("got %v, want %v", a.Recommendable, test.want)
+			}
+		})
+	}
+}
+
+func TestEarlierInFranchise(t *testing.T) {
+	const date = "2013-04-07" // Of the anime in question, which has ID 1.
+	for _, test := range []struct {
+		name      string
+		relations []Relation // Of anime 1.
+		others    []*Anime
+		want      bool // Whether anime 1 is recommendable.
+	}{
+		{"earlier prequel", []Relation{{2, "prequel"}}, []*Anime{aired(2, "2012")}, false},
+		{"earlier parent story", []Relation{{2, "parent_story"}}, []*Anime{aired(2, "2013-03")}, false},
+		{"earlier full story", []Relation{{2, "full_story"}}, []*Anime{aired(2, "2013-04-06")}, false},
+		{"prequel made later", []Relation{{2, "prequel"}}, []*Anime{aired(2, "2014-12-09")}, true},
+		{"prequel on the same day", []Relation{{2, "prequel"}}, []*Anime{aired(2, date)}, true},
+		{"prequel in an unknown month", []Relation{{2, "prequel"}}, []*Anime{aired(2, "2013")}, true},
+		{"prequel without a date", []Relation{{2, "prequel"}}, []*Anime{aired(2, "")}, true},
+		{"earlier behind one made later", []Relation{{2, "prequel"}}, []*Anime{aired(2, "2014", Relation{3, "parent_story"}), aired(3, "2010")}, false},
+		{"circle", []Relation{{2, "prequel"}}, []*Anime{aired(2, "2014", Relation{1, "prequel"})}, true},
+		{"sequel", []Relation{{2, "sequel"}}, []*Anime{aired(2, "2010")}, true},
+		{"side story", []Relation{{2, "side_story"}}, []*Anime{aired(2, "2010")}, true},
+		{"other version", []Relation{{2, "alternative_version"}}, []*Anime{aired(2, "2010")}, true},
+		{"spin-off", []Relation{{2, "spin_off"}}, []*Anime{aired(2, "2010")}, true},
+		{"prequel missing from the catalogue", []Relation{{2, "prequel"}}, nil, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			a := aired(1, date, test.relations...)
+			NewSnapshot(time.Time{}, append(test.others, a), nil)
+			if a.Recommendable != test.want {
+				t.Errorf("got %v, want %v", a.Recommendable, test.want)
+			}
+		})
+	}
+}
+
+func TestFranchise(t *testing.T) {
+	for relation, want := range map[string]bool{
+		"sequel": true, "prequel": true, "side_story": true, "parent_story": true, "summary": true, "full_story": true, "alternative_version": true,
+		"spin_off": false, "character": false, "alternative_setting": false, "other": false,
+	} {
+		t.Run(relation, func(t *testing.T) {
+			// Only 2 has the links, and 4 is behind it.
+			anime := []*Anime{aired(1, ""), aired(4, "", Relation{2, "sequel"}), aired(2, "", Relation{1, relation}, Relation{99, "sequel"}), aired(3, "")}
+			NewSnapshot(time.Time{}, anime, nil)
+			if got := anime[0].Franchise == anime[1].Franchise; got != want {
+				t.Errorf("same franchise: got %v, want %v", got, want)
+			}
+			if anime[1].Franchise != 4 && !want || anime[2].Franchise != anime[1].Franchise || anime[3].Franchise != 3 {
+				t.Errorf("got franchises %d, %d, %d and %d", anime[0].Franchise, anime[1].Franchise, anime[2].Franchise, anime[3].Franchise)
+			}
+		})
+	}
+}

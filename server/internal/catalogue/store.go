@@ -301,7 +301,9 @@ func (s *store) load(ctx context.Context) (*Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	snapshot := &Snapshot{RefreshedAt: refreshedAt, ByID: map[int]*Anime{}, Genres: map[int]string{}}
+	var anime []*Anime
+	byID := map[int]*Anime{}
+	genreNames := map[int]string{}
 
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, title, english_title, picture, start_date, score, popularity, list_users,
@@ -326,13 +328,13 @@ func (s *store) load(ctx context.Context) (*Snapshot, error) {
 		}
 		for _, g := range genreList {
 			a.Genres = append(a.Genres, g.ID)
-			snapshot.Genres[g.ID] = g.Name
+			genreNames[g.ID] = g.Name
 		}
 		for _, studio := range studioList {
 			a.Studios = append(a.Studios, studio.ID)
 		}
-		snapshot.Anime = append(snapshot.Anime, a)
-		snapshot.ByID[a.ID] = a
+		anime = append(anime, a)
+		byID[a.ID] = a
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -350,9 +352,12 @@ func (s *store) load(ctx context.Context) (*Snapshot, error) {
 		if err := related.Scan(&animeID, &r.AnimeID, &r.Type); err != nil {
 			return nil, err
 		}
-		if a := snapshot.ByID[animeID]; a != nil {
+		if a := byID[animeID]; a != nil {
 			a.Relations = append(a.Relations, r)
 		}
 	}
-	return snapshot, related.Err()
+	if err := related.Err(); err != nil {
+		return nil, err
+	}
+	return NewSnapshot(refreshedAt, anime, genreNames), nil
 }

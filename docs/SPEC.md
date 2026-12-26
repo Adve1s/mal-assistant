@@ -34,7 +34,7 @@ Numbers marked *start* are starting values to tune.
 - One entry per franchise: the highest-scoring one.
 - Not if its relations haven't been fetched yet.
 
-A franchise is every anime connected by these relations: sequel, prequel, side story, parent story, summary, full story, alternative version. Ignore other relation types.
+A franchise is every anime connected by these relations: sequel, prequel, side story, parent story, summary, full story, alternative version. Ignore other relation types. MAL marks spin-offs in two ways: with parent story on the spin-off, which puts it in the franchise, or with spin-off on both sides, which keeps them apart. A few crossovers join two franchises, such as Case Closed and Lupin III.
 
 **Short lists** (entries that are liked and known to the model)
 
@@ -67,10 +67,11 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 - Length: movie; up to 14 episodes; 15 or more. Movies match only "movie", and an unknown episode count matches only "any".
 - Popularity, by the API's `popularity` field (its `rank` field is the score rank): well-known 1-500, lesser-known 501-2,000, hidden gems 2,001+ (*start*).
 - Filters apply to both sections before the top picks are chosen, so a filtered list is as full as possible.
-- Only anime that score above the visitor's average over all candidates in the models are picks. When fewer than 20 match, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
+- "Hide planned" hides the whole franchise of a planned anime.
+- Only anime that score above the visitor's average over all candidates in the models are picks. "Not interested" changes their order but not which these are. When fewer than 20 match, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
 
 **Not interested** hides the anime's whole franchise and lowers similar anime:
-- Main picks: subtract 4 (*start*) × the average similarity to all not-interested anime, which is the cosine between the two anime's rows of the net's `output`, after subtracting the average row. Anime outside the net only get hidden. With up to three disliked anime this changes about 2 of 20 picks and costs 0.2 points of hits.
+- Main picks: subtract 4 (*start*) × the average similarity to all not-interested anime, which is the cosine between the two anime's rows of the net's `output`, after subtracting the average row. Anime outside the net only get hidden and don't count for the average. With up to three disliked anime this changes about 2 of 20 picks and costs 0.2 points of hits.
 - New section: subtract 0.25 (*start*) × the average similarity to all not-interested anime. Use the average, not the sum: summed, about five clicks reverse the ranking.
 
 **Display**
@@ -154,8 +155,8 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 | Most popular | 34% | 6% | 35% |
 
 - The model files `model.bin` (18 MB) and `net.bin` (20 MB) are committed and embedded in the binary. They contain MAL IDs and weights, and nothing about users.
-- On the Linode, one request takes about 11 ms for a list of 300 entries (half for the scores, half for the reasons of 20 picks), 28 ms for 1,000 and 80 ms for 3,000, and up to twice that when the host is busy. Requests share one CPU, so 20 at the same moment take up to 0.2 s with 300 entries and 0.5-1.1 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk.
-- Together with the catalogue the app then uses 60-100 MB, about 40 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
+- On the Linode, main picks take about 13 ms for a list of 300 entries, 30 ms for 1,000 and 85 ms for 3,000, and up to twice that when the host is busy. "Not interested" adds 4 ms, however many anime it has. Requests share one CPU, so 20 at the same moment take 0.3-0.6 s with 300 entries and 0.7 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk.
+- Together with the catalogue the app then uses 60-115 MB, about 40 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
 - One command on the owner's PC (8 GB RAM) repeats the training from the dataset and the SQLite catalogue. See [training/README.md](../training/README.md).
 
 ### Hosting
@@ -186,7 +187,7 @@ The mock-ups are in [design/](design/): open `design/index.html` in a browser to
 |---|---|
 | Model | The aim is the best result `compare.py` can find, not a fixed number. `train.py` refuses to write models below 58% and 43%, measured as in the Models section, because that means something broke. A list scored all 10s has liked anime. |
 | Scoring in Go | Matches the training script's output for made-up lists stored as test fixtures. |
-| Product rules | One table-driven test per rule. On the owner's three private lists, run locally: no started franchise, no sequel, no explicit title, one entry per franchise. Attack on Titan and One Punch Man can be recommended. |
+| Product rules | One table-driven test per rule. On the owner's three private lists, run locally with `TestPrivateLists` in `server/internal/recommend`, which also prints the picks: no started franchise, no sequel, no explicit title, one entry per franchise. Attack on Titan and One Punch Man can be recommended. |
 | MAL client | Tests against a fake MAL server: spacing, visitor priority, block and recovery, private, missing, empty and 1,000+ entry lists. |
 | Jobs | Tests: resume after a restart, keep old data after a failure. On the Linode: three daily refreshes in a row without help. |
 | Privacy | A test sends a marker username through every success and error path and finds it in no log or database. On the Linode: a POST cut off mid-body over HTTPS leaves no IP or username in Caddy's or the app's log. |
@@ -227,4 +228,3 @@ PR 11 can be done at any time before 12, and PR 6 at any time between 3 and 7.
 ## Open risks
 
 - The API agreement forbids processing users' personal information on the server (3(c)) and combining the API with materials MAL hasn't authorised in writing (3(a)(vii)). In-memory scoring and the ratings dataset could be read as breaking these. MAL may review the site after launch and can revoke the Client ID.
-- Relation types aren't fully documented. Check how spin-offs and crossovers are marked once real data is in, before finishing PR 8.
