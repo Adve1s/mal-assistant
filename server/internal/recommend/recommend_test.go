@@ -29,12 +29,14 @@ var liked = []mal.ListEntry{
 	{AnimeID: 11061, Status: "completed", Score: 10}, // Hunter x Hunter
 }
 
-// madeUp returns a snapshot of everything on the list and all candidates, where the rules and
-// filters below allow everything. change can break that for some.
+const unknownID = 1 << 30 // In the made-up catalogue, but not in the models.
+
+// madeUp returns a snapshot of all candidates and unknownID, where the rules and filters below
+// allow everything. change can break that for some.
 func madeUp(change func(byID map[int]*catalogue.Anime)) *catalogue.Snapshot {
 	var anime []*catalogue.Anime
 	byID := map[int]*catalogue.Anime{}
-	for i, id := range model.Candidates {
+	for i, id := range append(slices.Clone(model.Candidates), unknownID) {
 		a := &catalogue.Anime{ID: id, Type: "tv", Status: "finished_airing", StartDate: "2015", Episodes: 12,
 			Popularity: i + 1, Genres: []int{1}, RelationsKnown: true}
 		anime = append(anime, a)
@@ -60,7 +62,10 @@ func TestRules(t *testing.T) {
 	if len(before.Picks) != maxPicks || before.Matching <= maxPicks {
 		t.Fatalf("got %d picks of %d", len(before.Picks), before.Matching)
 	}
-	first, second := before.Picks[0].Anime.ID, before.Picks[1].Anime.ID
+	first, second, fourth := before.Picks[0].Anime.ID, before.Picks[1].Anime.ID, before.Picks[3].Anime.ID
+	if first < second || fourth < second {
+		t.Fatalf("the order of the IDs %d, %d and %d doesn't fit the cases below", first, second, fourth)
+	}
 	other := model.Candidates[slices.IndexFunc(model.Candidates, func(id int) bool {
 		return !slices.Contains(ids(before.Picks), id) && !slices.ContainsFunc(liked, func(e mal.ListEntry) bool { return e.AnimeID == id })
 	})]
@@ -78,6 +83,12 @@ func TestRules(t *testing.T) {
 		{name: "franchise on the list", change: func(byID map[int]*catalogue.Anime) {
 			byID[first].Relations = []catalogue.Relation{{AnimeID: liked[0].AnimeID, Type: "side_story"}}
 		}, gone: first},
+		{name: "unscored and dropped", change: func(byID map[int]*catalogue.Anime) {
+			byID[first].Relations = []catalogue.Relation{{AnimeID: other, Type: "side_story"}}
+		}, entries: []mal.ListEntry{{AnimeID: other, Status: "dropped"}}, gone: first},
+		{name: "unscored and on hold", change: func(byID map[int]*catalogue.Anime) {
+			byID[first].Relations = []catalogue.Relation{{AnimeID: other, Type: "side_story"}}
+		}, entries: []mal.ListEntry{{AnimeID: other, Status: "on_hold"}}, gone: first},
 		{name: "franchise planned", change: func(byID map[int]*catalogue.Anime) {
 			byID[first].Relations = []catalogue.Relation{{AnimeID: other, Type: "side_story"}}
 		}, entries: []mal.ListEntry{{AnimeID: other, Status: "plan_to_watch"}}},
@@ -86,9 +97,16 @@ func TestRules(t *testing.T) {
 		}, entries: []mal.ListEntry{{AnimeID: other, Status: "plan_to_watch"}}, filters: Filters{HidePlanned: true}, gone: first},
 		{name: "planned", entries: []mal.ListEntry{{AnimeID: first, Status: "plan_to_watch"}}},
 		{name: "planned and hidden", entries: []mal.ListEntry{{AnimeID: first, Status: "plan_to_watch"}}, filters: Filters{HidePlanned: true}, gone: first},
-		{name: "in the franchise of a better one", change: func(byID map[int]*catalogue.Anime) {
+		{name: "in the franchise of a better one with a higher ID", change: func(byID map[int]*catalogue.Anime) {
 			byID[second].Relations = []catalogue.Relation{{AnimeID: first, Type: "alternative_version"}}
 		}, gone: second},
+		{name: "in the franchise of a better one with a lower ID", change: func(byID map[int]*catalogue.Anime) {
+			byID[fourth].Relations = []catalogue.Relation{{AnimeID: second, Type: "alternative_version"}}
+		}, gone: fourth},
+		{name: "in the franchise of a better one that is filtered", change: func(byID map[int]*catalogue.Anime) {
+			byID[second].Relations = []catalogue.Relation{{AnimeID: first, Type: "alternative_version"}}
+			byID[first].Genres = []int{2}
+		}, filters: Filters{Genres: []int{1}}, gone: first},
 		{name: "filtered", change: func(byID map[int]*catalogue.Anime) { byID[first].Genres = []int{2} }, filters: Filters{Genres: []int{1}}, gone: first},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -146,10 +164,13 @@ func TestNotInterested(t *testing.T) {
 		t.Errorf("got  %v\nwant %v", got, want[:maxPicks])
 	}
 
-	// One that the net doesn't know only disappears.
-	unknown := ids(Recommend(model, snapshot, Request{Entries: liked, NotInterested: []int{-1}}).Picks)
-	if !slices.Equal(unknown, ids(before.Picks)) {
-		t.Error("an unknown anime changed the picks")
+	// One that the net doesn't know only hides its franchise.
+	withUnknown := madeUp(func(byID map[int]*catalogue.Anime) {
+		byID[first].Relations = []catalogue.Relation{{AnimeID: unknownID, Type: "sequel"}}
+	})
+	got := ids(Recommend(model, withUnknown, Request{Entries: liked, NotInterested: []int{unknownID}}).Picks)
+	if !slices.Equal(got[:maxPicks-1], ids(before.Picks)[1:]) {
+		t.Errorf("got  %v\nwant %v without the first", got, ids(before.Picks))
 	}
 }
 

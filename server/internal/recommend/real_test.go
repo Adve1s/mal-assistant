@@ -143,12 +143,23 @@ func checkRules(t *testing.T, snapshot *catalogue.Snapshot, entries []mal.ListEn
 		if a.Rating == "rx" || slices.Contains(a.Genres, 12) || slices.Contains(a.Genres, 49) {
 			t.Errorf("%s is explicit", a.Title)
 		}
-		for _, r := range a.Relations {
-			b := snapshot.ByID[r.AnimeID]
-			if b != nil && slices.Contains([]string{"prequel", "parent_story", "full_story"}, r.Type) && b.StartDate != "" && b.StartDate < a.StartDate && !strings.HasPrefix(a.StartDate, b.StartDate) {
-				t.Errorf("%s comes after %s", a.Title, b.Title)
+		reached := map[int]bool{}
+		var follow func(from *catalogue.Anime)
+		follow = func(from *catalogue.Anime) {
+			if from == nil || reached[from.ID] {
+				return
+			}
+			reached[from.ID] = true
+			if from.StartDate != "" && from.StartDate < a.StartDate && !strings.HasPrefix(a.StartDate, from.StartDate) {
+				t.Errorf("%s comes after %s", a.Title, from.Title)
+			}
+			for _, r := range from.Relations {
+				if slices.Contains([]string{"prequel", "parent_story", "full_story"}, r.Type) {
+					follow(snapshot.ByID[r.AnimeID])
+				}
 			}
 		}
+		follow(a)
 		if len(p.Because) == 0 {
 			t.Errorf("%s has no reason", a.Title)
 		}

@@ -7,7 +7,7 @@ import (
 
 // Similarity returns how similar each of Candidates is to the given anime, on average, from
 // -1 to 1: the cosine between their rows of the net's output, after subtracting the average
-// row. Anime that aren't candidates don't count. Without any that are, it returns nil.
+// row. The same anime twice counts twice. Anime that aren't candidates don't count. Without any that are, it returns nil.
 func (m *Model) Similarity(animeIDs []int) []float64 {
 	n := &m.net
 	// The average cosine to several rows is the product with the average of those rows, each

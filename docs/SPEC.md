@@ -209,7 +209,7 @@ Hosting and the MAL jobs come early: the relations take days to fetch, and MAL's
 7. **Scoring.** Load the models, find liked anime, score, give reasons. *Done when* Go matches the fixtures.
 8. **Selection rules.** Franchises, exclusions, planned, filters, not interested. *Done when* the product rule tests and the check on the private lists pass.
 9. **New section and short lists.** *Done when* tests cover each row of the short-list table, the New picks clearly differ between the three lists, and the owner finds both sections sensible for them.
-10. **API.** The three endpoints, validation, size limits, per-IP limits. Scoring needs each anime only once and scores of 0-10; MAL can repeat an entry when a list changes between two pages. *Done when* the privacy test passes and picks for a real username come back from the Linode.
+10. **API.** The three endpoints, validation, size limits, per-IP limits. Scoring needs each anime only once and scores of 0-10; MAL can repeat an entry when a list changes between two pages. `notInterested` must not repeat an anime either. *Done when* the privacy test passes and picks for a real username come back from the Linode.
 11. **Design.** Mock-ups of home, loading, results and error screens for phone and desktop. *Done when* the owner approves them.
 12. **Website: getting a list.** SvelteKit setup, home, consent, loading, every message, browser storage, "Delete my data". *Done when* every error can be shown using the fake MAL server, and the built container serves a file from `_app`.
 13. **Website: results.** Picks, reasons, badges, New section, short-list notes, a button to refresh the list from MAL. *Done when* it matches the approved design on a phone and a desktop.
