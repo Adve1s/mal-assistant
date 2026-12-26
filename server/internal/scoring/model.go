@@ -47,6 +47,9 @@ type net struct {
 	bias                []float64 // One for each candidate.
 	watched, liked      matrix    // A row for each anime on a list.
 	output              matrix    // A row for each candidate.
+
+	// For Similarity: the average row of output, and how far each row is from it.
+	center, distance []float64
 }
 
 // matrix has rows of 8-bit numbers, to be multiplied by the row's scale.
@@ -112,6 +115,7 @@ func load(linearFile, netFile string) (*Model, error) {
 		}
 		m.columnOf = append(m.columnOf, column)
 	}
+	m.net.setCenter()
 	return m, nil
 }
 

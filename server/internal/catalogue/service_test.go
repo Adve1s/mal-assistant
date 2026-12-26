@@ -152,7 +152,7 @@ func TestFirstRun(t *testing.T) {
 		want := "&{ID:9 Title:Shingeki no Kyojin EnglishTitle:Attack on Titan Picture:l.jpg StartDate:2013-04-07 " +
 			"Score:8.58 Popularity:1 ListUsers:4468964 Type:tv Status:finished_airing Episodes:25 Source:manga " +
 			"Rating:r Genres:[1 8] Studios:[858] RelationsKnown:true " +
-			"Relations:[{AnimeID:2 Type:side_story} {AnimeID:77 Type:prequel}]}"
+			"Relations:[{AnimeID:2 Type:side_story} {AnimeID:77 Type:prequel}] Franchise:9 Recommendable:true}"
 		if a := fmt.Sprintf("%+v", got.ByID[9]); a != want {
 			t.Errorf("got  %s\nwant %s", a, want)
 		}

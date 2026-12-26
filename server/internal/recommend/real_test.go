@@ -1,0 +1,228 @@
+package recommend
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
+	"github.com/Adve1s/mal-assistant/server/internal/mal"
+)
+
+// realCatalogue reads a copy of the catalogue from CATALOGUE_PATH, or skips the test.
+// training/README.md says how to get one.
+func realCatalogue(t testing.TB) *catalogue.Snapshot {
+	t.Helper()
+	path := os.Getenv("CATALOGUE_PATH")
+	if path == "" {
+		t.Skip("CATALOGUE_PATH isn't set")
+	}
+	// A copy, because opening it changes the file.
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path = filepath.Join(t.TempDir(), "catalogue.db")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	service, err := catalogue.Open(context.Background(), slog.New(slog.DiscardHandler), nil, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { service.Close() })
+	return service.Current()
+}
+
+// The prequels of these were made later.
+func TestFamousAnimeCanBeRecommended(t *testing.T) {
+	snapshot := realCatalogue(t)
+	for _, id := range []int{16498, 30276} { // Attack on Titan, One Punch Man
+		if a := snapshot.ByID[id]; a == nil || !a.Recommendable || !slices.Contains(model.Candidates, id) {
+			t.Errorf("anime %d can't be recommended", id)
+		}
+	}
+}
+
+// TestPrivateLists checks the picks for the lists in the folder PRIVATE_LISTS, and prints them
+// with -v. Its output is as private as the lists.
+//
+//	CATALOGUE_PATH=~/Projects/mal-assistant-v2/training/data/catalogue.db \
+//	PRIVATE_LISTS=~/Projects/research-mal-assistant/data \
+//	go test ./internal/recommend -run PrivateLists -v
+func TestPrivateLists(t *testing.T) {
+	folder := os.Getenv("PRIVATE_LISTS")
+	if folder == "" {
+		t.Skip("PRIVATE_LISTS isn't set")
+	}
+	files, _ := filepath.Glob(filepath.Join(folder, "list_*.json"))
+	if len(files) == 0 {
+		t.Fatal("no lists")
+	}
+	snapshot := realCatalogue(t)
+	for i, file := range files {
+		// Not the file's name, which has the username.
+		t.Run(fmt.Sprint(i+1), func(t *testing.T) {
+			entries := readPrivateList(t, file)
+			result := Recommend(model, snapshot, Request{Entries: entries})
+			if len(result.Picks) != maxPicks {
+				t.Errorf("got %d picks", len(result.Picks))
+			}
+			checkRules(t, snapshot, entries, result.Picks)
+			t.Logf("%d entries, %d matching", len(entries), result.Matching)
+			for i, p := range result.Picks {
+				t.Log(describe(i+1, p))
+			}
+		})
+	}
+}
+
+func readPrivateList(t *testing.T, file string) []mal.ListEntry {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list []struct {
+		Node       struct{ ID int }
+		ListStatus struct {
+			Status string
+			Score  int
+		} `json:"list_status"`
+	}
+	if err := json.Unmarshal(data, &list); err != nil {
+		t.Fatal(err)
+	}
+	var entries []mal.ListEntry
+	for _, e := range list {
+		entries = append(entries, mal.ListEntry{AnimeID: e.Node.ID, Status: e.ListStatus.Status, Score: e.ListStatus.Score})
+	}
+	return entries
+}
+
+// checkRules follows the relations itself instead of using what the catalogue made of them.
+func checkRules(t *testing.T, snapshot *catalogue.Snapshot, entries []mal.ListEntry, picks []Pick) {
+	t.Helper()
+	const all = "sequel prequel side_story parent_story summary full_story alternative_version"
+	linked := map[int][]int{}
+	for _, a := range snapshot.Anime {
+		for _, r := range a.Relations {
+			if slices.Contains(strings.Fields(all), r.Type) {
+				linked[a.ID] = append(linked[a.ID], r.AnimeID)
+				linked[r.AnimeID] = append(linked[r.AnimeID], a.ID)
+			}
+		}
+	}
+	taken := map[int]string{}
+	var take func(id int, why string)
+	take = func(id int, why string) {
+		if taken[id] == "" {
+			taken[id] = why
+			for _, other := range linked[id] {
+				take(other, why)
+			}
+		}
+	}
+	for _, e := range entries {
+		if e.Status != "plan_to_watch" {
+			take(e.AnimeID, "is in a franchise on the list")
+		}
+	}
+	for _, p := range picks {
+		a := p.Anime
+		if why := taken[a.ID]; why != "" {
+			t.Errorf("%s %s", a.Title, why)
+		}
+		take(a.ID, "is in the franchise of another pick")
+		if a.Rating == "rx" || slices.Contains(a.Genres, 12) || slices.Contains(a.Genres, 49) {
+			t.Errorf("%s is explicit", a.Title)
+		}
+		reached := map[int]bool{}
+		var follow func(from *catalogue.Anime)
+		follow = func(from *catalogue.Anime) {
+			if from == nil || reached[from.ID] {
+				return
+			}
+			reached[from.ID] = true
+			if from.StartDate != "" && from.StartDate < a.StartDate && !strings.HasPrefix(a.StartDate, from.StartDate) {
+				t.Errorf("%s comes after %s", a.Title, from.Title)
+			}
+			for _, r := range from.Relations {
+				if slices.Contains([]string{"prequel", "parent_story", "full_story"}, r.Type) {
+					follow(snapshot.ByID[r.AnimeID])
+				}
+			}
+		}
+		follow(a)
+		if len(p.Because) == 0 {
+			t.Errorf("%s has no reason", a.Title)
+		}
+	}
+}
+
+func title(a *catalogue.Anime) string {
+	if a.EnglishTitle != "" {
+		return a.EnglishTitle
+	}
+	return a.Title
+}
+
+func describe(place int, p Pick) string {
+	var because []string
+	for _, a := range p.Because {
+		because = append(because, title(a))
+	}
+	text := fmt.Sprintf("%d. %s (%s %.4s, #%d): %s", place, title(p.Anime), p.Anime.Type, p.Anime.StartDate, p.Anime.Popularity, strings.Join(because, " | "))
+	if p.More > 0 {
+		text += fmt.Sprintf(" | +%d", p.More)
+	}
+	if p.Planned {
+		text += " [planned]"
+	}
+	return text
+}
+
+func BenchmarkRecommend(b *testing.B) {
+	snapshot := realCatalogue(b)
+	var known []*catalogue.Anime
+	for _, a := range snapshot.Anime {
+		if slices.Contains(model.Candidates, a.ID) {
+			known = append(known, a)
+		}
+	}
+	for _, n := range []int{20, 300, 1000, 3000} {
+		var entries []mal.ListEntry
+		among := min(3*n, len(known)) // The most popular, as on real lists.
+		for i := range n {
+			entries = append(entries, mal.ListEntry{AnimeID: known[i*among/n].ID, Status: "completed", Score: 5 + i%6})
+		}
+		first := Recommend(model, snapshot, Request{Entries: entries})
+		if len(first.Picks) < 3 {
+			b.Fatalf("%d entries: only %d picks", n, len(first.Picks))
+		}
+		for name, request := range map[string]Request{
+			"plain":          {Entries: entries},
+			"not_interested": {Entries: entries, NotInterested: ids(first.Picks[:3])},
+		} {
+			b.Run(fmt.Sprintf("%d/%s", n, name), func(b *testing.B) {
+				b.ReportAllocs()
+				for b.Loop() {
+					Recommend(model, snapshot, request)
+				}
+			})
+		}
+	}
+}
+
+func BenchmarkNewSnapshot(b *testing.B) {
+	s := realCatalogue(b)
+	for b.Loop() {
+		catalogue.NewSnapshot(s.RefreshedAt, s.Anime, s.Genres)
+	}
+}
