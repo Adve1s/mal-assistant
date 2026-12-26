@@ -141,13 +141,16 @@ func TestReasonsMatchScoringWithout(t *testing.T) {
 	m := loadModel(t)
 	for _, n := range []int{1, 2, 3000} {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
-			entries := madeUpList(m, n)
+			// The unknown anime moves the average away from the score of a single entry.
+			entries := append(madeUpList(m, n), mal.ListEntry{AnimeID: -2, Status: "completed", Score: 1})
 			result := m.Score(entries)
 			picks := best(result.Scores, 20)
+			checked := 0
 			for i, reasons := range result.Reasons(picks) {
 				if len(reasons) == 0 {
 					continue
 				}
+				checked++
 				// Planned entries wouldn't count for the average, but an unknown one does.
 				without := slices.Clone(entries)
 				at := slices.IndexFunc(without, func(e mal.ListEntry) bool { return e.AnimeID == reasons[0].AnimeID })
@@ -156,6 +159,9 @@ func TestReasonsMatchScoringWithout(t *testing.T) {
 				if math.Abs(reasons[0].Adds-fall) > 1e-9 {
 					t.Errorf("place %d: anime %d adds %f, but the score falls by %f", i+1, reasons[0].AnimeID, reasons[0].Adds, fall)
 				}
+			}
+			if checked == 0 {
+				t.Error("no pick has a reason")
 			}
 		})
 	}

@@ -77,6 +77,9 @@ func (m *Model) Score(entries []mal.ListEntry) *Result {
 // adds most first. Picks are indexes in Scores. Every call runs the net once for each liked
 // anime, so ask for all picks at once.
 func (r *Result) Reasons(picks []int) [][]Reason {
+	if len(picks) == 0 {
+		return nil // Filters can match nothing, and the loop below is slow.
+	}
 	m := r.model
 	hidden := make([]float64, len(m.net.gain))
 	m.net.hidden(hidden, r.total)
