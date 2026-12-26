@@ -86,7 +86,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 |---|---|
 | `server/` | Go module: API, MAL client, jobs, scoring, embedded website |
 | `web/` | SvelteKit site, static build |
-| `training/` | Python with uv; writes the model file |
+| `training/` | Python with uv; writes the model files |
 | `deploy/` | Dockerfile, compose file, Caddy site file, deploy script |
 
 One Go process does everything. The only Go dependency is `modernc.org/sqlite`; routing, logging and tests use the standard library. The website uses SvelteKit, `@sveltejs/adapter-static`, Vite, TypeScript, Vitest, svelte-check, ESLint and Prettier. Ask before adding anything else.
@@ -144,7 +144,7 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 - An anime has no weight for its own franchise. The site never recommends from a started franchise, and without this rule the model leans on sequels and rates franchises the visitor hasn't started too low.
 - For each anime it keeps the 800 largest weights by absolute value, only for anime that the product rules allow for some visitor. Negative weights matter for accuracy.
 - **Neural net** (`training/net.py`): one hidden layer, trained to predict the favourites in hidden franchises from the rest of a list. The formula is in the `Net` docstring. It is worth most for short lists.
-- **Reasons**: what a liked anime adds to a pick is how much the pick's score falls without it, with the average score unchanged. Name the two that add most, from different franchises, and count the others that add at least 0.01: "Because you liked A, B and 14 more", or "A and B" when there are no others. Only the scores of the chosen picks have to be calculated again, so this is cheap.
+- **Reasons**: what a liked anime adds to a pick is how much the pick's score falls without it, with the average score unchanged. Name the two that add most, from different franchises, and count the others that add at least 0.01: "Because you liked A, B and 14 more", or "A and B" when there are no others. Skip a pick that no liked anime adds 0.01 to: every pick needs a reason. Only the scores of the chosen picks have to be calculated again, so this is cheap.
 - Measured on about 8,800 users left out of training, with a quarter of each user's franchises hidden whole, because a visitor has seen no part of what the site recommends. Hiding single anime instead favours models that do worse on the site. Picks follow the product rules, with one for each franchise. A favourite is a hidden anime scored above the average of the visible ratings, and a top favourite one scored at least a standard deviation above it. A user's result is `favourites in the top 20 / min(20, favourites)`, counted in franchises; skip users with fewer than 2. The second column ranks and counts only anime outside the 500 most popular.
 
 | | All anime | Outside the 500 most popular | Top favourites |
@@ -202,7 +202,7 @@ Hosting and the MAL jobs come early: the relations take days to fetch, and MAL's
 3. **Catalogue.** SQLite, daily refresh, relations job, in-memory copy, `/health/data`. *Done when* the job tests pass and a real local refresh loads about 31,000 anime. Also list which of the 200 most popular anime the prequel rule blocks, using real relations, for review before PR 8.
 4. **Shared Caddy** (in `server` and `our-players`). Move Caddy out of `our-players` into its own project. *Done when* `our-players` works as before behind it, an example site file is served, and a POST cut off over HTTPS logs no address.
 5. **Deploy.** Compose file, limits, site file behind a password, script, short runbook with rollback. *Done when* the site answers on its subdomain and the relations job is running on the Linode.
-6. **Training.** Script, title matching fix, evaluation of the model, the "liked" rule and the New formula, model file, test fixtures. Uses the catalogue from PR 3. *Done when* the model check passes from a clean run.
+6. **Training.** Script, title matching fix, evaluation of the model, the "liked" rule and the New formula, model files, test fixtures. Uses the catalogue from PR 3. *Done when* the model check passes from a clean run.
 7. **Scoring.** Load the models, find liked anime, score, give reasons. *Done when* Go matches the fixtures.
 8. **Selection rules.** Franchises, exclusions, planned, filters, not interested. *Done when* the product rule tests and the check on the private lists pass.
 9. **New section and short lists.** *Done when* tests cover each row of the short-list table, the New picks clearly differ between the three lists, and the owner finds both sections sensible for them.

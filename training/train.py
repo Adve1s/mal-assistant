@@ -27,13 +27,19 @@ MIN_LESSER_KNOWN = 0.43
 
 
 def main():
-    data = prepare.load()
     settings = Settings()
+    if not settings.net_steps:
+        sys.exit("The server needs the net: net_steps must be above 0")
+    data = prepare.load()
     print("Training", settings)
     trained = model.train(data, settings)
     print(f"  {len(trained.ids):,} anime")
 
-    check_and_write(data, trained, net.train(data, trained.ids, settings), settings)
+    trained_net = net.train(data, trained.ids, settings)
+    # So that hours of training aren't lost when the check fails.
+    trained.save(prepare.DATA / MODEL.name)
+    trained_net.save(prepare.DATA / NET.name)
+    check_and_write(data, trained, trained_net, settings)
 
 
 def check_and_write(data, trained, trained_net, settings):
@@ -46,7 +52,9 @@ def check_and_write(data, trained, trained_net, settings):
         print("  Most popular:", evaluate(data, data.final, popularity_scorer(data), length))
         print("  Models:      ", evaluate(data, data.final, score, length))
     if np.nanmean(result.all) < MIN_ALL or np.nanmean(result.lesser_known) < MIN_LESSER_KNOWN:
-        sys.exit(f"Not written: the model must find {MIN_ALL:.0%} and {MIN_LESSER_KNOWN:.0%}")
+        sys.exit(
+            f"Not written: the models must find {MIN_ALL:.0%} and {MIN_LESSER_KNOWN:.0%}. They are kept in {prepare.DATA}"
+        )
 
     lists = fixtures.to_json(trained, trained_net)  # First, so that a failure here leaves all files as they were.
     FIXTURES.parent.mkdir(parents=True, exist_ok=True)

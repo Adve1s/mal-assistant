@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Settings:
-    # The first three are also product rules for the visitor's list (docs/SPEC.md). A change goes there too.
+    # The first three and linear_weight are also rules for the server (docs/SPEC.md). A change goes there too.
     # Liked: score >= the user's average - margin.
     margin: float = 0.25
     # What a rated anime counts for: 1 + score_weight x (score - the user's average) when it is liked,

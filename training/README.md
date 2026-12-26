@@ -29,4 +29,4 @@ Commit `model.bin` and `net.bin` only when they should ship: each version adds 3
 
 - **A setting:** add a table to `variants.toml` with what differs from `settings.py`. With `net_steps = 0` it measures the linear model alone.
 - **A new idea:** add a field to `Settings` whose default changes nothing, and use it in `model.py` or `net.py`. A net trained for 1,500 steps (20 minutes) already shows most differences.
-- To adopt a variant, put its values in `settings.py` and run `train.py`. It checks on other users than `compare.py`, because the best of many variants is partly lucky on the users it was chosen on. So don't choose settings by the result of `train.py`.
+- To adopt a variant, put its values, except `net_steps = 0`, in `settings.py` and run `train.py`. It checks on other users than `compare.py`, because the best of many variants is partly lucky on the users it was chosen on. So don't choose settings by the result of `train.py`.
