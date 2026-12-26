@@ -144,7 +144,7 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 - An anime has no weight for its own franchise. The site never recommends from a started franchise, and without this rule the model leans on sequels and rates franchises the visitor hasn't started too low.
 - For each anime it keeps the 800 largest weights by absolute value, only for anime that the product rules allow for some visitor. Negative weights matter for accuracy.
 - **Neural net** (`training/net.py`): one hidden layer, trained to predict the favourites in hidden franchises from the rest of a list. The formula is in the `Net` docstring. It is worth most for short lists.
-- **Reasons**: what a liked anime adds to a pick is how much the pick's score falls without it, with the average score unchanged. Name the two that add most, from different franchises, and count the others that add at least 0.01: "Because you liked A, B and 14 more", or "A and B" when there are no others. Skip a pick that no liked anime adds 0.01 to: every pick needs a reason. Only the scores of the chosen picks have to be calculated again, so this is cheap.
+- **Reasons**: what a liked anime adds to a pick is how much the pick's score falls without it, with the average score unchanged. Name the two that add most, from different franchises, and count the others that add at least 0.01: "Because you liked A, B and 14 more", or "A and B" when there are no others. Skip a pick that no liked anime adds 0.01 to: every pick needs a reason. The net has to run again for each liked anime, so on long lists the reasons take most of the time. Ask for all picks in one call.
 - Measured on about 8,800 users left out of training, with a quarter of each user's franchises hidden whole, because a visitor has seen no part of what the site recommends. Hiding single anime instead favours models that do worse on the site. Picks follow the product rules, with one for each franchise. A favourite is a hidden anime scored above the average of the visible ratings, and a top favourite one scored at least a standard deviation above it. A user's result is `favourites in the top 20 / min(20, favourites)`, counted in franchises; skip users with fewer than 2. The second column ranks and counts only anime outside the 500 most popular.
 
 | | All anime | Outside the 500 most popular | Top favourites |
@@ -154,6 +154,8 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 | Most popular | 34% | 6% | 35% |
 
 - The model files `model.bin` (18 MB) and `net.bin` (20 MB) are committed and embedded in the binary. They contain MAL IDs and weights, and nothing about users.
+- On the Linode, one request takes about 15 ms for a list of 300 entries (6 for the scores, 9 for the reasons of 20 picks), 40 ms for 1,000 and 110 ms for 3,000, and up to twice that when the host is busy. Requests share one CPU, so 20 at the same moment take up to 0.3 s with 300 entries and 0.9 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk.
+- Together with the catalogue the app then uses about 80 MB, 35 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
 - One command on the owner's PC (8 GB RAM) repeats the training from the dataset and the SQLite catalogue. See [training/README.md](../training/README.md).
 
 ### Hosting
