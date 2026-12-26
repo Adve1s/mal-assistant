@@ -40,14 +40,8 @@ class Data:
     popularity: np.ndarray  # rank in the whole catalogue, 1 is the most popular
     list_users: np.ndarray
     franchise: np.ndarray
+    can_be_picked: np.ndarray  # by the product rules that are the same for every visitor
     key: str  # changes when any of the above does
-
-    @property
-    def relative_mal_score(self):
-        """MAL's score minus the average one, 0 when there is none."""
-        known = self.mal_score > 0
-        average = self.mal_score[known].mean() if known.any() else 0
-        return np.where(known, self.mal_score - average, 0).astype(np.float32)
 
 
 def load():
@@ -80,12 +74,12 @@ def _inputs_key():
 def _from_arrays(a):
     shape = (len(a["indptr"]) - 1, len(a["ids"]))
     ratings = sp.csr_matrix((a["scores"], a["indices"], a["indptr"]), shape=shape)
-    names = ("train", "tune", "final", "ids", "mal_score", "popularity", "list_users", "franchise")
+    names = ("train", "tune", "final", "ids", "mal_score", "popularity", "list_users", "franchise", "can_be_picked")
     return Data(ratings, *(a[n] for n in names), key=str(a["key"]))
 
 
 def _prepare():
-    anime, franchise = catalogue.load(CATALOGUE)
+    anime, franchise, start = catalogue.load(CATALOGUE)
     names = {int(k): v for k, v in json.loads((DATASET / "animes.bin").read_bytes()).items()}
     # allow_pickle stays off: a pickle in a downloaded file could run code.
     raw = np.load(DATASET / "ratings.bin", mmap_mode="r")
@@ -112,6 +106,7 @@ def _prepare():
         train=train, tune=tune, final=final,
         ids=pick("id"), mal_score=pick("score"), popularity=pick("popularity"),
         list_users=pick("list_users"), franchise=franchise[kept],
+        can_be_picked=start[kept] & np.array([catalogue.may_be_picked(anime[i]) for i in kept]),
     )
 
 

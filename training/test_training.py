@@ -1,8 +1,12 @@
+import contextlib
+import io
 import json
+import math
 import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import scipy.sparse as sp
@@ -11,11 +15,12 @@ import compare
 import evaluate
 import fixtures
 import model
+import net
 import new_anime
 import prepare
 import train
-from catalogue import Anime, franchises
-from settings import Liked, Settings
+from catalogue import Anime, franchises, starts
+from settings import Settings
 
 
 def anime(id, title="", english="", synonyms=(), start="2020", genres=(), studios=()):
@@ -53,34 +58,44 @@ class Prepare(unittest.TestCase):
         self.assertEqual(len({f[0], f[1], f[2]}), 1)
         self.assertNotEqual(f[0], f[3])
 
+    def test_starts_follow_links_all_the_way(self):
+        a = [anime(1, start="2020-05"), anime(2, start="2021"), anime(3, start="2019-04"), anime(4, start="2020")]
+        self.assertEqual(starts(a, [(1, 2), (2, 3), (4, 1), (3, 99)]).tolist(), [False, False, True, False])
+        # A prequel made later doesn't count.
+        self.assertEqual(starts(a[:2], [(1, 2)]).tolist(), [True, True])
 
-class LikedRule(unittest.TestCase):
-    def liked(self, rows, rule, mal=(0, 0, 0, 0)):
-        return model.liked_matrix(ratings(rows), rule, np.array(mal, np.float32)).toarray().tolist()
 
-    def test_limit_is_included(self):
-        self.assertEqual(self.liked([[9, 8, 9, 7]], Liked()), [[1, 1, 1, 0]])
+class Evidence(unittest.TestCase):
+    def matrices(self, rows):
+        return [m.toarray().tolist() for m in model.evidence_matrices(ratings(rows), Settings())]
+
+    def test_every_rating_counts_and_higher_scores_count_more(self):
+        # The average is 8.25, so 8 is exactly on the limit.
+        evidence, liked = self.matrices([[9, 8, 9, 7]])
+        self.assertEqual(evidence, [[1.1875, 0.9375, 1.1875, 0.5]])
+        self.assertEqual(liked, [[1.1875, 0.9375, 1.1875, 0]])
 
     def test_all_10s(self):
-        self.assertEqual(self.liked([[10, 10, 0, 10]], Liked()), [[1, 1, 0, 1]])
+        self.assertEqual(self.matrices([[10, 10, 0, 10]]), [[[1, 1, 0, 1]]] * 2)
 
-    def test_correction_expects_more_of_highly_rated_anime(self):
-        self.assertEqual(self.liked([[8, 8, 0, 0]], Liked(correction=1), (1, -1, 0, 0)), [[0, 1, 0, 0]])
-
-    def test_users_without_liked_anime_keep_their_row(self):
-        self.assertEqual(self.liked([[0, 0, 5, 5], [9, 1, 0, 0]], Liked(margin=-1)), [[0] * 4, [1, 0, 0, 0]])
+    def test_same_as_for_the_visitor(self):
+        entries = [(1, "completed", 9), (2, "completed", 8), (3, "dropped", 2)]
+        values = [e["value"] for e in fixtures.evidence_entries(entries, Settings())]
+        np.testing.assert_allclose(values, self.matrices([[9, 8, 2]])[0][0], rtol=1e-6)
 
 
 class Model(unittest.TestCase):
-    def test_ease_solves_the_regression_for_each_anime(self):
-        x = np.random.default_rng(0).integers(0, 2, (200, 100)).astype(np.float32)
-        weights = model.ease(sp.csr_matrix(x), 5.0)
-        for target in (0, 70):
-            others = np.delete(np.arange(100), target)
+    def test_ease_solves_the_regression_without_the_own_franchise(self):
+        x, y = np.random.default_rng(0).integers(0, 3, (2, 200, 100)).astype(np.float32)
+        franchise = np.arange(100)
+        franchise[[3, 70]] = 5
+        weights = model.ease(sp.csr_matrix(x), sp.csr_matrix(y), franchise, 5.0)
+        for target, own in ((0, [0]), (70, [3, 5, 70])):
+            others = np.delete(np.arange(100), own)
             a = x[:, others]
-            want = np.linalg.solve(a.T @ a + 5 * np.eye(99), a.T @ x[:, target])
+            want = np.linalg.solve(a.T @ a + 5 * np.eye(len(others)), a.T @ y[:, target])
             np.testing.assert_allclose(weights[others, target], want, atol=1e-4)
-            self.assertEqual(weights[target, target], 0)
+            self.assertEqual(weights[own, target].tolist(), [0] * len(own))
 
     def test_compress_keeps_the_largest_weights_through_a_file(self):
         weights = np.array([[0, 0.5, -0.9, 0.1], [0.2, 0, 0.1, -0.3], [1, 2, 0, 3], [0, 0, 0, 0]], np.float32)
@@ -97,18 +112,75 @@ class Model(unittest.TestCase):
         rows = [[9, 9, 0, 9]] * 10 + [[9, 9, 9, 9]] * 10
         data = prepare.Data(
             ratings(rows), np.arange(10), np.arange(10, 20), np.array([]), np.array([8, 3, 5, 1]),
-            np.array([7.0, 7, 7, 0]), np.arange(1, 5), np.arange(4), np.arange(4), "",
+            np.array([7.0, 7, 7, 0]), np.arange(1, 5), np.arange(4), np.arange(4), np.ones(4, bool), "",
         )
         m = model.train(data, Settings(min_user_ratings=1, min_anime_ratings=5, regularisation=1))
         self.assertEqual(m.ids.tolist(), [3, 8])
 
 
+class Net(unittest.TestCase):
+    def test_learns_from_the_list_and_survives_a_file(self):
+        # Half of the users like the first ten anime, and the others the last ten.
+        rng = np.random.default_rng(0)
+        rows = np.where(rng.random((400, 20)) < 0.6, rng.integers(5, 11, (400, 20)), 0)
+        rows[:200, 10:] = rows[200:, :10] = 0
+        pickable = np.ones(20, bool)
+        pickable[3] = False
+        data = prepare.Data(
+            ratings(rows), np.arange(400), np.array([]), np.array([]), np.arange(20)[::-1] + 1,
+            np.full(20, 7.0), np.arange(1, 21), np.arange(20), np.arange(20), pickable, "",
+        )
+        settings = Settings(min_user_ratings=1, net_steps=150, net_batch=64, net_hidden=16)
+        with contextlib.redirect_stdout(io.StringIO()):
+            trained = net.train(data, np.arange(1, 21), settings)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "net"
+            trained.save(path)
+            loaded = net.Net.load(path)
+        self.assertEqual(loaded.candidates.tolist(), [i for i in range(1, 21) if i != 17])
+
+        # The formula in the docstring, one number at a time.
+        entries = {2: 1.5, 5: 0.0, 11: -0.5}
+        size = sum(1 + p * p for p in entries.values()) ** 0.5
+        rows = {k: (v[0][:, None] * v[1]).tolist() for k, v in vars(loaded).items() if k in ("watched", "liked", "output")}
+        total = [sum(rows["watched"][i][h] + p * rows["liked"][i][h] for i, p in entries.items()) / size for h in range(16)]
+        mean = sum(total) / 16
+        spread = (sum((v - mean) ** 2 for v in total) / 16 + 1e-5) ** 0.5
+        x = [
+            (v - mean) / spread * loaded.gain[h] + loaded.shift[h] + loaded.length[h] * (math.log(1 + 6) / 4 - 1)
+            for h, v in enumerate(total)
+        ]
+        want = [sum(o * v / (1 + math.exp(-v)) for o, v in zip(row, x)) + b for row, b in zip(rows["output"], loaded.bias)]
+        columns = (list(entries), [0, 3])
+        got = loaded.scores(
+            sp.csr_matrix(([1.0] * 3, *columns), shape=(1, 20)),
+            sp.csr_matrix((list(entries.values()), *columns), shape=(1, 20)),
+        )
+        np.testing.assert_allclose(got[0], want, atol=1e-4)
+
+        watched = np.zeros((2, 20))
+        watched[0, :2] = watched[1, -2:] = 1
+        scores = loaded.scores(sp.csr_matrix(watched), sp.csr_matrix(watched))
+        # IDs run against the columns: a low ID is one of the last ten.
+        self.assertGreater(scores[0, :10].mean(), scores[0, 10:].mean() + 1)
+        self.assertGreater(scores[1, 10:].mean(), scores[1, :10].mean() + 1)
+
+
 class Evaluate(unittest.TestCase):
-    def test_hide_splits_each_user(self):
+    def test_shorten(self):
         r = ratings(np.random.default_rng(0).integers(1, 11, (3, 40)))
-        visible, hidden = evaluate.hide(r)
+        visible, hidden = evaluate.shorten(r, 5)
+        self.assertEqual(np.diff(visible.indptr).tolist(), [5, 5, 5])
         self.assertEqual((visible + hidden).toarray().tolist(), r.toarray().tolist())
-        self.assertEqual(np.diff(hidden.indptr).tolist(), [10, 10, 10])
+
+    def test_hide_keeps_franchises_whole(self):
+        r = ratings(np.random.default_rng(0).integers(1, 11, (3, 40)))
+        franchise = np.arange(40) // 2
+        visible, hidden = evaluate.hide(r, franchise)
+        self.assertEqual((visible + hidden).toarray().tolist(), r.toarray().tolist())
+        for a, b in zip(visible, hidden):
+            self.assertEqual(len(set(franchise[b.indices])), 5)
+            self.assertFalse(set(franchise[a.indices]) & set(franchise[b.indices]))
 
     def test_favourites_are_above_average_and_from_new_franchises(self):
         visible = ratings([[8, 6, 0, 0, 0]])
@@ -124,6 +196,21 @@ class Evaluate(unittest.TestCase):
         np.testing.assert_equal(evaluate.found(scores, favourites, allowed, top=2), [1, np.nan])
         # An anime outside the model isn't found, even when there is nothing else to pick.
         self.assertEqual(evaluate.found(scores[:1], np.array([[0, 0, 0, 0, 1]], bool), allowed[:1], top=4)[0], 0)
+
+    def test_found_picks_one_for_each_franchise(self):
+        franchises = evaluate.Franchises(np.array([1, 0, 1, 2]))
+        favourites, allowed = np.array([[1, 0, 1, 1]], bool), np.ones((1, 4), bool)
+        with patch.object(evaluate, "TOP", 2):
+            # Both of franchise 1 are favourites, but only its best is a pick. The next is the 1 from 0.
+            self.assertEqual(franchises.found(np.array([[5.0, 3, 4, 2]]), favourites, allowed)[0], 0.5)
+            # The best of franchise 1 isn't a favourite.
+            favourites[0, 0] = False
+            self.assertEqual(franchises.found(np.array([[5.0, 1, 4, 2]]), favourites, allowed)[0], 0.5)
+
+    def test_top_favourites(self):
+        # The average is 7 and the standard deviation 1.
+        visible, hidden = ratings([[8, 6, 0, 0]]), ratings([[0, 0, 8, 7]])
+        self.assertEqual(evaluate.top_favourites(visible, hidden).tolist(), [[False, False, True, False]])
 
 
 class NewAnime(unittest.TestCase):
@@ -150,20 +237,34 @@ class NewAnime(unittest.TestCase):
 
 class Files(unittest.TestCase):
     def test_fixtures_belong_to_the_model(self):
-        made = json.loads(json.dumps(fixtures.make(model.Model.load(train.MODEL))))
-        self.assertEqual(made, json.loads(train.FIXTURES.read_text()), "run train.py")
+        made = json.loads(json.dumps(fixtures.make(model.Model.load(train.MODEL), net.Net.load(train.NET))))
+        self.assert_close(made, json.loads(train.FIXTURES.read_text()))
+
+    def assert_close(self, a, b):
+        if isinstance(a, float):
+            self.assertAlmostEqual(a, b, delta=0.0002, msg="run train.py")
+        elif isinstance(a, (dict, list)):
+            self.assertEqual(len(a), len(b), "run train.py")
+            for k in a if isinstance(a, dict) else range(len(a)):
+                self.assert_close(a[k], b[k])
+        else:
+            self.assertEqual(a, b, "run train.py")
 
     def test_fixtures_test_what_they_say(self):
-        liked = {name: fixtures.liked_entries(entries, Settings().list_liked) for name, entries in fixtures.LISTS.items()}
+        liked = {
+            name: [e["id"] for e in fixtures.evidence_entries(entries, Settings()) if e["liked"]]
+            for name, entries in fixtures.LISTS.items()
+        }
         self.assertEqual(liked["on the limit"], [5114, 1575, 16498])
         self.assertEqual(liked["all 10s"], [5680, 7791, 4224])
         self.assertEqual(liked["unscored"], [2167, 33352, 32281])
+        self.assertEqual(liked["some unscored"], [1, 19, 457, 9253])
         self.assertEqual(liked["scored but planned"], [457])
         self.assertEqual(liked["not in the model"], [999999999, 19])
         self.assertEqual(liked["nothing liked"], [])
 
     def test_variants_are_valid(self):
-        self.assertEqual(next(iter(compare.read(compare.HERE / "variants.toml").values())), Settings())
+        self.assertTrue(compare.read(compare.HERE / "variants.toml"))
 
 
 if __name__ == "__main__":

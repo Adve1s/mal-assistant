@@ -1,11 +1,17 @@
 # Each table is a variant: its name, and the settings that differ from settings.py.
-# The others are compared with the first.
+# The others are compared with the first. These leave out the net, which takes 3 hours to train.
 
-[current]
+["linear model"]
+net_steps = 0
 
-["trained with the old liked rule"]
-train_correction = 0.8
+["scores not used"]
+net_steps = 0
+score_weight = 0.0
 
-["old liked rule for both"]
-train_correction = 0.8
-list_correction = 0.8
+["only liked anime count"]
+net_steps = 0
+other_weight = 0.0
+
+["low scores count against"]
+net_steps = 0
+other_weight = -0.25

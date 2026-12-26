@@ -13,7 +13,7 @@ MAGIC = b"MODEL\0\0\1"
 
 @dataclass(frozen=True)
 class Model:
-    """The weight of candidate columns[i, k] for liked anime i is weights[i, k] * scales[i]."""
+    """The weight of candidate columns[i, k] for rated anime i is weights[i, k] * scales[i]."""
 
     ids: np.ndarray  # int32, MAL IDs, ascending
     scales: np.ndarray  # float32
@@ -21,7 +21,7 @@ class Model:
     weights: np.ndarray  # int8
 
     def matrix(self):
-        """Liked anime x candidates."""
+        """Rated anime x candidates."""
         n, kept = self.columns.shape
         values = (self.weights * self.scales[:, None]).ravel()
         return sp.csr_matrix((values, self.columns.ravel().astype(np.int32), np.arange(n + 1) * kept), shape=(n, n))
@@ -51,48 +51,79 @@ class Model:
 
 
 def train(data, settings):
-    ratings = _training_ratings(data, settings)
+    ratings = training_ratings(data, settings)
     count = np.bincount(ratings.indices, minlength=len(data.ids))
     kept = np.flatnonzero((count >= settings.min_anime_ratings) & (data.mal_score > 0))
     kept = kept[np.argsort(data.ids[kept])]
-    liked = liked_matrix(ratings, settings.train_liked, data.relative_mal_score)[:, kept]
+    evidence, liked = evidence_matrices(ratings, settings)
     del ratings
-    return compress(data.ids[kept], ease(liked, settings.regularisation), settings.kept_weights)
+    weights = ease(evidence[:, kept], liked[:, kept], data.franchise[kept], settings.regularisation)
+    # Leaves more of the kept weights for anime that can be recommended.
+    weights[:, ~data.can_be_picked[kept]] = 0
+    return compress(data.ids[kept], weights, settings.kept_weights)
 
 
-def _training_ratings(data, settings):
+def training_ratings(data, settings):
     n = np.diff(data.ratings.indptr)[data.train]
     return data.ratings[data.train[(n >= settings.min_user_ratings) & (n <= settings.max_user_ratings)]]
 
 
-def liked_matrix(ratings, liked, relative_mal_score):
-    """1 for each rating that counts as liked, for users with at least one rating."""
+def evidence_matrices(ratings, settings):
+    """Returns what each rating counts for, and the same with only the liked anime.
+
+    Every user must have at least one rating.
+    """
     n = np.diff(ratings.indptr)
     # Sums of whole numbers are exact here, as they are in the server.
-    average = np.add.reduceat(ratings.data, ratings.indptr[:-1], dtype=np.float64) / n
-    keep = ratings.data >= liked.threshold(np.repeat(average, n), relative_mal_score[ratings.indices])
-    indptr = np.concatenate([[0], np.cumsum(keep)])[ratings.indptr].astype(np.int32)
-    indices = ratings.indices[keep]
-    return sp.csr_matrix((np.ones(len(indices), np.float32), indices, indptr), shape=ratings.shape)
+    average = np.repeat(np.add.reduceat(ratings.data, ratings.indptr[:-1], dtype=np.float64) / n, n)
+    liked = ratings.data >= average - settings.margin
+    values = evidence(ratings.data, average, liked, settings).astype(np.float32)
+
+    def part(mask):
+        indptr = np.concatenate([[0], np.cumsum(mask)])[ratings.indptr].astype(np.int32)
+        return sp.csr_matrix((values[mask], ratings.indices[mask], indptr), shape=ratings.shape)
+
+    return part(values != 0), part(liked)
 
 
-def ease(liked, regularisation):
-    """Returns the weights, liked anime x candidates."""
-    n = liked.shape[1]
-    by_anime = liked.T.tocsr()
-    together = np.empty((n, n), np.float32)  # Users who like both.
+def evidence(score, average, liked, settings):
+    return np.where(liked, 1 + settings.score_weight * (score - average), settings.other_weight)
 
-    def count(i):
-        together[i : i + 64] = (by_anime[i : i + 64] @ liked).toarray()
+
+def ease(evidence, liked, franchise, regularisation):
+    """Returns the weights, rated anime x candidates, that best predict liked from evidence.
+
+    The weights within a franchise are 0: the site never recommends from a franchise the visitor
+    has started, so a candidate must be predicted from other franchises only.
+    """
+    n = evidence.shape[1]
+    inverse = _products(evidence, evidence)
+    inverse[np.diag_indices(n)] += regularisation
+    # 32 bits are enough: the error is far below that of the 8-bit weights.
+    inverse = scipy.linalg.inv(inverse, overwrite_a=True, check_finite=False, assume_a="pos")
+    # By column, because the loop below works on columns.
+    weights = np.asfortranarray(inverse @ _products(evidence, liked))
+    order = np.argsort(franchise, kind="stable")
+    for own in np.split(order, np.flatnonzero(np.diff(franchise[order])) + 1):
+        block = np.ix_(own, own)
+        excess = np.linalg.solve(inverse[block].astype(np.float64), weights[block].astype(np.float64))
+        # The inverse is symmetric, and reading its rows is faster.
+        weights[:, own] -= inverse[own].T @ excess.astype(np.float32)
+        weights[block] = 0
+    return np.ascontiguousarray(weights)
+
+
+def _products(a, b):
+    """a.T @ b as a full matrix."""
+    rows = a.T.tocsr()
+    result = np.empty((a.shape[1], b.shape[1]), np.float32)
+
+    def multiply(i):
+        result[i : i + 64] = (rows[i : i + 64] @ b).toarray()
 
     with ThreadPoolExecutor() as pool:
-        list(pool.map(count, range(0, n, 64)))
-    together[np.diag_indices(n)] += regularisation
-    # 32 bits are enough: the error is far below that of the 8-bit weights.
-    inverse = scipy.linalg.inv(together, overwrite_a=True, check_finite=False, assume_a="pos")
-    weights = inverse / -np.diag(inverse)
-    np.fill_diagonal(weights, 0)
-    return weights
+        list(pool.map(multiply, range(0, len(result), 64)))
+    return result
 
 
 def compress(ids, weights, kept):

@@ -14,15 +14,14 @@ import scipy.sparse as sp
 
 import catalogue
 import prepare
+from catalogue import TYPES, before, may_be_picked
 from evaluate import find_favourites, found, standard_error
-from model import Model, liked_matrix
+from model import Model, evidence_matrices
 from settings import Settings
 from train import MODEL
 
 TOP = 10
 MIN_LIST_USERS = 10_000
-TYPES = {"tv", "ona", "ova", "movie", "special", "tv_special"}
-EXPLICIT_GENRES = {12, 49}  # Hentai, Erotica
 YEARS = 5
 NEW_SINCE = "2025-01-01"
 # Anime that started in this period are treated as new. The dataset ends in July 2025.
@@ -80,12 +79,9 @@ def z(values):
 
 def is_candidate(a, since, until="9999"):
     return (
-        a.type in TYPES
-        and a.status != "not_yet_aired"
+        may_be_picked(a)
         and since <= a.start_date < until
         and a.list_users >= MIN_LIST_USERS
-        and a.rating != "rx"
-        and not EXPLICIT_GENRES & set(a.genres)
     )
 
 
@@ -95,18 +91,12 @@ def later_parts(anime, franchise):
     for a, f in zip(anime, franchise):
         if a.start_date and a.type in TYPES:
             dates[f].add(a.start_date)
-    return np.array([any(_before(d, a.start_date) for d in dates[f]) for a, f in zip(anime, franchise)])
-
-
-def _before(a, b):
-    """Compares only what both dates have: 2023 isn't before 2023-04-01."""
-    n = min(len(a), len(b))
-    return a[:n] < b[:n]
+    return np.array([any(before(d, a.start_date) for d in dates[f]) for a, f in zip(anime, franchise)])
 
 
 def main():
     data = prepare.load()
-    anime, franchise = catalogue.load(prepare.CATALOGUE)
+    anime, franchise, _ = catalogue.load(prepare.CATALOGUE)
     position = {a.id: i for i, a in enumerate(anime)}
     rated = np.array([position[i] for i in data.ids])  # Positions in the catalogue of data's columns.
     later = later_parts(anime, franchise)
@@ -125,7 +115,7 @@ def main():
     hidden, visible = hidden[enough].astype(np.uint8), visible[enough].astype(np.uint8)
     favourites, allowed = find_favourites(visible, hidden, data.franchise)
     measured = (favourites & ~later[rated])[:, pretend].sum(axis=1) >= 2
-    liked = liked_matrix(visible[measured], Settings().list_liked, data.relative_mal_score)
+    liked = evidence_matrices(visible[measured], Settings())[1].sign()
     keep = np.diff(liked.indptr) > 0
     liked = liked[keep]
     allowed = allowed[measured][keep][:, pretend] & ~later[rated][pretend]
