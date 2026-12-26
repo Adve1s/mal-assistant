@@ -144,7 +144,7 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 - An anime has no weight for its own franchise. The site never recommends from a started franchise, and without this rule the model leans on sequels and rates franchises the visitor hasn't started too low.
 - For each anime it keeps the 800 largest weights by absolute value, only for anime that the product rules allow for some visitor. Negative weights matter for accuracy.
 - **Neural net** (`training/net.py`): one hidden layer, trained to predict the favourites in hidden franchises from the rest of a list. The formula is in the `Net` docstring. It is worth most for short lists.
-- **Reasons**: what a liked anime adds to a pick is how much the pick's score falls without it, with the average score unchanged. Name the two that add most, from different franchises, and count the others that add at least 0.01: "Because you liked A, B and 14 more", or "A and B" when there are no others. Skip a pick that no liked anime adds 0.01 to: every pick needs a reason. Only the scores of the chosen picks have to be calculated again, so this is cheap.
+- **Reasons**: what a liked anime adds to a pick is how much the pick's score falls without it, with the average score unchanged. Name the two that add most, from different franchises, and count the others that add at least 0.01: "Because you liked A, B and 14 more", or "A and B" when there are no others. Skip a pick that no liked anime adds 0.01 to: every pick needs a reason. The net has to run again for each liked anime, so on long lists the reasons take most of the time. Ask for all picks in one call.
 - Measured on about 8,800 users left out of training, with a quarter of each user's franchises hidden whole, because a visitor has seen no part of what the site recommends. Hiding single anime instead favours models that do worse on the site. Picks follow the product rules, with one for each franchise. A favourite is a hidden anime scored above the average of the visible ratings, and a top favourite one scored at least a standard deviation above it. A user's result is `favourites in the top 20 / min(20, favourites)`, counted in franchises; skip users with fewer than 2. The second column ranks and counts only anime outside the 500 most popular.
 
 | | All anime | Outside the 500 most popular | Top favourites |
@@ -154,6 +154,8 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 | Most popular | 34% | 6% | 35% |
 
 - The model files `model.bin` (18 MB) and `net.bin` (20 MB) are committed and embedded in the binary. They contain MAL IDs and weights, and nothing about users.
+- On the Linode, one request takes about 11 ms for a list of 300 entries (half for the scores, half for the reasons of 20 picks), 28 ms for 1,000 and 80 ms for 3,000, and up to twice that when the host is busy. Requests share one CPU, so 20 at the same moment take up to 0.2 s with 300 entries and 0.5-1.1 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk.
+- Together with the catalogue the app then uses 60-100 MB, about 40 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
 - One command on the owner's PC (8 GB RAM) repeats the training from the dataset and the SQLite catalogue. See [training/README.md](../training/README.md).
 
 ### Hosting
@@ -188,7 +190,7 @@ The mock-ups are in [design/](design/): open `design/index.html` in a browser to
 | MAL client | Tests against a fake MAL server: spacing, visitor priority, block and recovery, private, missing, empty and 1,000+ entry lists. |
 | Jobs | Tests: resume after a restart, keep old data after a failure. On the Linode: three daily refreshes in a row without help. |
 | Privacy | A test sends a marker username through every success and error path and finds it in no log or database. On the Linode: a POST cut off mid-body over HTTPS leaves no IP or username in Caddy's or the app's log. |
-| Load | 20 visitors at once against the fake MAL server on the Linode: at least 15 get picks and the rest a clear message (raise the per-IP limit for the test), `/recommendations` p95 under 300 ms, memory under 200 MB, and `our-players` health checks stay up. |
+| Load | 20 visitors at once, with 300 entries each, against the fake MAL server on the Linode: at least 15 get picks and the rest a clear message (raise the per-IP limit for the test), `/recommendations` p95 under 300 ms, memory under 200 MB, and `our-players` health checks stay up. |
 | Website | Vitest for storage, expiry, errors and filters. By hand on a phone and a desktop: every message, keyboard use, and Lighthouse accessibility of at least 95. |
 
 Tests never call MAL. Fixtures contain no real user's list.
@@ -206,7 +208,7 @@ Hosting and the MAL jobs come early: the relations take days to fetch, and MAL's
 7. **Scoring.** Load the models, find liked anime, score, give reasons. *Done when* Go matches the fixtures.
 8. **Selection rules.** Franchises, exclusions, planned, filters, not interested. *Done when* the product rule tests and the check on the private lists pass.
 9. **New section and short lists.** *Done when* tests cover each row of the short-list table, the New picks clearly differ between the three lists, and the owner finds both sections sensible for them.
-10. **API.** The three endpoints, validation, size limits, per-IP limits. *Done when* the privacy test passes and picks for a real username come back from the Linode.
+10. **API.** The three endpoints, validation, size limits, per-IP limits. Scoring needs each anime only once and scores of 0-10; MAL can repeat an entry when a list changes between two pages. *Done when* the privacy test passes and picks for a real username come back from the Linode.
 11. **Design.** Mock-ups of home, loading, results and error screens for phone and desktop. *Done when* the owner approves them.
 12. **Website: getting a list.** SvelteKit setup, home, consent, loading, every message, browser storage, "Delete my data". *Done when* every error can be shown using the fake MAL server, and the built container serves a file from `_app`.
 13. **Website: results.** Picks, reasons, badges, New section, short-list notes, a button to refresh the list from MAL. *Done when* it matches the approved design on a phone and a desktop.
