@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 import model
+import net
 import prepare
 from evaluate import Result, evaluate, model_scorer, standard_error
 from settings import Settings
@@ -30,16 +31,15 @@ def main():
     variants = read(path)
     data = prepare.load()
     width = max(map(len, variants))
-    print(f"{'':{width}}  {'all anime':>9}  {'difference':>14}  {'lesser-known':>12}  {'difference':>14}")
+    parts = ("all", "lesser_known", "top")
+    print(" " * width, *(f"{name:>23}" for name in ("all anime", "lesser-known", "top favourites")), sep="  ")
     first = None
     for name, settings in variants.items():
         result = measure(data, settings)
         first = first or result
         cells = (
-            f"{result.mean_all:9.1%}",
-            difference(result.all, first.all),
-            f"{result.mean_lesser_known:12.1%}",
-            difference(result.lesser_known, first.lesser_known),
+            f"{np.nanmean(getattr(result, part)):7.1%}  {difference(getattr(result, part), getattr(first, part))}"
+            for part in parts
         )
         print(f"{name:{width}}", *cells, sep="  ", flush=True)
     print("Differences are in points, ± one standard error. Below about 2 of them, it can be chance.")
@@ -60,15 +60,16 @@ def difference(values, base):
 
 def measure(data, settings):
     key = hashlib.sha256((data.key + json.dumps(asdict(settings))).encode())
-    for f in ("model.py", "evaluate.py", "settings.py", "uv.lock"):
+    for f in ("model.py", "net.py", "evaluate.py", "settings.py", "uv.lock"):
         key.update((HERE / f).read_bytes())
     path = RESULTS / f"{key.hexdigest()[:20]}.npy"
     if not path.exists():
         trained = model.train(data, settings)
-        result = evaluate(data, data.tune, model_scorer(data, trained, settings))
+        trained_net = net.train(data, trained.ids, settings) if settings.net_steps else None
+        result = evaluate(data, data.tune, model_scorer(data, trained, trained_net, settings))
         RESULTS.mkdir(parents=True, exist_ok=True)
         unfinished = RESULTS / "unfinished.npy"
-        np.save(unfinished, [result.all, result.lesser_known])
+        np.save(unfinished, [result.all, result.lesser_known, result.top])
         unfinished.replace(path)
     return Result(*np.load(path))
 

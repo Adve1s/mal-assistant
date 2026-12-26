@@ -23,7 +23,8 @@ Numbers marked *start* are starting values to tune.
 **What counts as evidence**
 - A scored entry is liked when `score ≥ visitor's average score − 0.25`. Don't correct for the anime's MAL score: that threw out over half the 10s given by generous scorers.
 - An unscored entry is liked when it is completed or being watched.
-- Plan-to-watch entries are never evidence.
+- Every entry that is scored, or liked without a score, goes into both models, low scores too: what someone chose to watch says something even when they didn't like it. Don't count low scores against similar anime: that finds fewer favourites. Only liked entries are named or counted in reasons.
+- Plan-to-watch entries, and other unscored ones, are never evidence.
 
 **What can be recommended**
 - Types: TV, ONA, OVA, movie, special, TV special. It must have started airing.
@@ -43,7 +44,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 | 5-19 | Personal picks, with a note that more ratings improve them. |
 | 20+ | Personal picks. |
 
-- With 3 liked anime the model is hardly better than a popularity list (23% vs 22%). With 5 it finds 27%, with 10 34%, with 20 40%. This is from an earlier test, so don't compare it with the numbers in the Model section.
+- With only 5 ratings, liked or not, the models find 50% of what they can and a popularity list 40%. With 10 it is 54% against 39%, with 20 55% against 36%. Measured as in the Models section, but with the rest of each list hidden, so don't compare with the numbers there.
 - The popular list and the New section without liked anime both use the New formula without its similarity part.
 - A list with no entries at all gets the `list_empty` message instead.
 
@@ -66,10 +67,10 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 - Length: movie; up to 14 episodes; 15 or more. Movies match only "movie", and an unknown episode count matches only "any".
 - Popularity, by the API's `popularity` field (its `rank` field is the score rank): well-known 1-500, lesser-known 501-2,000, hidden gems 2,001+ (*start*).
 - Filters apply to both sections before the top picks are chosen, so a filtered list is as full as possible.
-- Only anime with a positive model score are picks. When fewer than 20 match, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
+- Only anime that score above the visitor's average over all candidates in the models are picks. When fewer than 20 match, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
 
 **Not interested** hides the anime's whole franchise and lowers similar anime:
-- Main picks: subtract 0.25 (*start*) of its model weights. Anime outside the model have none, so they only get hidden. In tests with disliked anime, 0.25 cut disliked picks by about 14% while hits went from 47% to 46%. Subtracting 1.0 cut hits to 42%.
+- Main picks: subtract 4 (*start*) × the average similarity to all not-interested anime, which is the cosine between the two anime's rows of the net's `output`, after subtracting the average row. Anime outside the net only get hidden. With up to three disliked anime this changes about 2 of 20 picks and costs 0.2 points of hits.
 - New section: subtract 0.25 (*start*) × the average similarity to all not-interested anime. Use the average, not the sum: summed, about five clicks reverse the ranking.
 
 **Display**
@@ -135,19 +136,24 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - Relations: one request per anime, most popular first, for the recommendable types with a MAL score (about 17,000, so 2 days at 10 seconds each). Then new anime first, unfinished ones weekly and the rest about every 90 days, spread out so that they don't come due together.
 - Jobs continue where they stopped after a restart. A failed or partial refresh keeps the previous data.
 
-### Model
+### Models
 
-- Item-item collaborative filtering (EASE), in `training/model.py`. A candidate's score is the sum of its weights from each liked anime, and the largest contributions give the reason. The two anime named must come from different franchises. They can be a small part of the score, so the reason also counts the other liked anime with a positive weight: "Because you liked A, B and 14 more", or "A and B" when there are no others.
-- For each liked anime, keep its 800 largest weights by absolute value, as 8-bit values (19 MB in total). Negative weights matter for accuracy. With 400 (9.5 MB) accuracy is about the same, but genre and popularity filters often leave fewer than 20 picks for short lists.
-- Measured on about 8,000 users left out of training, with a quarter of each user's ratings hidden. A favourite is a hidden anime scored above the average of the visible ratings, from a franchise with no visible rating. A user's result is `favourites in the top 20 / min(20, favourites)`; skip users with fewer than 2 favourites. The second column ranks and counts only anime outside the 500 most popular, for the same users except those with no favourite there.
+Two models score every candidate: `score = net + 6 × linear`. The linear score grows with the length of the list, so the net decides more for short lists. Together they beat either one alone.
 
-| | All anime | Outside the 500 most popular |
-|---|---|---|
-| This model | 47% | 36% |
-| Most popular | 24% | 3% |
+- **Linear model** (`training/model.py`): item-item collaborative filtering (EASE). Its score is the sum over the visitor's entries of the entry's weight for the candidate × what the entry counts for: `1 + 0.25 × (score − average score)` when liked, 1 when liked without a score, and 0.5 otherwise.
+- An anime has no weight for its own franchise. The site never recommends from a started franchise, and without this rule the model leans on sequels and rates franchises the visitor hasn't started too low.
+- For each anime it keeps the 800 largest weights by absolute value, only for anime that the product rules allow for some visitor. Negative weights matter for accuracy.
+- **Neural net** (`training/net.py`): one hidden layer, trained to predict the favourites in hidden franchises from the rest of a list. The formula is in the `Net` docstring. It is worth most for short lists.
+- **Reasons**: what a liked anime adds to a pick is how much the pick's score falls without it, with the average score unchanged. Name the two that add most, from different franchises, and count the others that add at least 0.01: "Because you liked A, B and 14 more", or "A and B" when there are no others. Only the scores of the chosen picks have to be calculated again, so this is cheap.
+- Measured on about 8,800 users left out of training, with a quarter of each user's franchises hidden whole, because a visitor has seen no part of what the site recommends. Hiding single anime instead favours models that do worse on the site. Picks follow the product rules, with one for each franchise. A favourite is a hidden anime scored above the average of the visible ratings, and a top favourite one scored at least a standard deviation above it. A user's result is `favourites in the top 20 / min(20, favourites)`, counted in franchises; skip users with fewer than 2. The second column ranks and counts only anime outside the 500 most popular.
 
-- Training uses the definition of "liked" above. Correcting for the anime's MAL score in training finds 1 point less, and correcting in the visitor's list too finds 12 less.
-- The model file is committed and embedded in the binary. It contains MAL IDs and weights, and nothing about users.
+| | All anime | Outside the 500 most popular | Top favourites |
+|---|---|---|---|
+| Both models | 59% | 46% | 63% |
+| Linear model only | 57% | 42% | 61% |
+| Most popular | 34% | 6% | 35% |
+
+- The model files `model.bin` (18 MB) and `net.bin` (20 MB) are committed and embedded in the binary. They contain MAL IDs and weights, and nothing about users.
 - One command on the owner's PC (8 GB RAM) repeats the training from the dataset and the SQLite catalogue. See [training/README.md](../training/README.md).
 
 ### Hosting
@@ -176,7 +182,7 @@ The mock-ups are in [design/](design/): open `design/index.html` in a browser to
 
 | Part | Check |
 |---|---|
-| Model | The aim is the best result `compare.py` can find, not a fixed number. `train.py` refuses to write a model below 46% and 35%, measured as in the Model section, because that means something broke. A list scored all 10s has liked anime. |
+| Model | The aim is the best result `compare.py` can find, not a fixed number. `train.py` refuses to write models below 58% and 43%, measured as in the Models section, because that means something broke. A list scored all 10s has liked anime. |
 | Scoring in Go | Matches the training script's output for made-up lists stored as test fixtures. |
 | Product rules | One table-driven test per rule. On the owner's three private lists, run locally: no started franchise, no sequel, no explicit title, one entry per franchise. Attack on Titan and One Punch Man can be recommended. |
 | MAL client | Tests against a fake MAL server: spacing, visitor priority, block and recovery, private, missing, empty and 1,000+ entry lists. |
@@ -197,7 +203,7 @@ Hosting and the MAL jobs come early: the relations take days to fetch, and MAL's
 4. **Shared Caddy** (in `server` and `our-players`). Move Caddy out of `our-players` into its own project. *Done when* `our-players` works as before behind it, an example site file is served, and a POST cut off over HTTPS logs no address.
 5. **Deploy.** Compose file, limits, site file behind a password, script, short runbook with rollback. *Done when* the site answers on its subdomain and the relations job is running on the Linode.
 6. **Training.** Script, title matching fix, evaluation of the model, the "liked" rule and the New formula, model file, test fixtures. Uses the catalogue from PR 3. *Done when* the model check passes from a clean run.
-7. **Scoring.** Load the model, find liked anime, score, give reasons. *Done when* Go matches the fixtures.
+7. **Scoring.** Load the models, find liked anime, score, give reasons. *Done when* Go matches the fixtures.
 8. **Selection rules.** Franchises, exclusions, planned, filters, not interested. *Done when* the product rule tests and the check on the private lists pass.
 9. **New section and short lists.** *Done when* tests cover each row of the short-list table, the New picks clearly differ between the three lists, and the owner finds both sections sensible for them.
 10. **API.** The three endpoints, validation, size limits, per-IP limits. *Done when* the privacy test passes and picks for a real username come back from the Linode.

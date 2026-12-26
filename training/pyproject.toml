@@ -3,7 +3,16 @@ name = "training"
 version = "0"
 description = "Trains the recommendation model"
 requires-python = ">=3.13"
-dependencies = ["numpy", "scipy"]
+dependencies = ["numpy", "scipy", "torch"]
 
 [tool.uv]
 package = false
+
+# The builds without GPU support are far smaller.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

@@ -2,19 +2,26 @@
 
 Each list has:
 - entries: as the API gets them. A score of 0 means unscored.
-- liked: the IDs of the liked entries that are in the model.
+- evidence: the entries that count and are in the models. value is for the linear model and
+  preference for the net. Only a liked one can be a reason.
 - top: the highest scores before any product rule, so anime on the list can be among them.
-  because has the largest contributions, and positive counts the liked anime that add to the score.
+  because has the liked anime that matter most, and positive counts all that add at least
+  MIN_ADDED. What an anime adds is how much the score falls without it, with the average score unchanged.
 """
 
 import json
 
 import numpy as np
+import scipy.sparse as sp
 
+from model import evidence
+from net import preference
 from settings import Settings
 
 TOP = 30
 BECAUSE = 5
+# An anime that adds less than this is no reason.
+MIN_ADDED = 0.01
 
 # Cowboy Bebop 1, Naruto 20, One Piece 21, Monster 19, Death Note 1535, Code Geass 1575,
 # Toradora 4224, Clannad 2167, Steins;Gate 9253, Attack on Titan 16498, Your Name 32281,
@@ -33,6 +40,10 @@ LISTS = {
         (2167, "completed", 0), (33352, "watching", 0), (32281, "completed", 0),
         (20, "dropped", 0), (21, "on_hold", 0), (5114, "plan_to_watch", 0),
     ],
+    # The average is 8, and the unscored ones count as neither liked more nor less than that.
+    "some unscored": [
+        (1, "completed", 10), (19, "completed", 8), (20, "dropped", 6), (457, "completed", 0), (9253, "watching", 0),
+    ],
     # Neither counts for the average, which would otherwise be 4.
     "scored but planned": [
         (1, "completed", 6), (457, "completed", 7), (20, "plan_to_watch", 1), (21, "plan_to_watch", 2),
@@ -45,48 +56,66 @@ LISTS = {
 }
 
 
-def liked_entries(entries, liked):
-    """Returns the IDs of the entries that are evidence of what the visitor likes."""
+def evidence_entries(entries, settings):
+    """Returns the entries that count, as dicts."""
     scores = [score for _, status, score in entries if score and status != "plan_to_watch"]
-    # Settings.list_correction needs the catalogue, and the product rule doesn't use it.
-    if liked.correction:
-        raise ValueError("the fixtures don't support a correction for the MAL score")
-    limit = liked.threshold(sum(scores) / len(scores), 0) if scores else 0
-    return [
-        i
-        for i, status, score in entries
-        if status != "plan_to_watch" and (score >= limit if score else status in ("completed", "watching"))
-    ]
+    average = sum(scores) / len(scores) if scores else 0
+    result = []
+    for i, status, score in entries:
+        if status == "plan_to_watch" or not score and status not in ("completed", "watching"):
+            continue
+        liked = not score or score >= average - settings.margin
+        value = float(evidence(score, average, liked, settings)) if score else 1.0
+        result.append({
+            "id": i, "liked": liked, "value": value, "preference": float(preference(score, average)),
+        })
+    return result
 
 
-def expected(entries, model, settings=None):
+def score(entries, model, net, settings):
+    """Returns a score for each of net.candidates."""
+    rows = np.searchsorted(model.ids, [e["id"] for e in entries])
+
+    def part(values):
+        return sp.csr_matrix((values, rows, [0, len(rows)]), shape=(1, len(model.ids)))
+
+    linear = (part([e["value"] for e in entries]) @ model.matrix()).toarray()[0]
+    # Exact enough to get the same result on every computer.
+    scores = net.scores(part(np.ones(len(rows))), part([e["preference"] for e in entries]), np.float64)[0]
+    return settings.linear_weight * linear[np.searchsorted(model.ids, net.candidates)] + scores
+
+
+def expected(entries, model, net, settings=Settings()):
     known = set(model.ids.tolist())
-    liked = [i for i in liked_entries(entries, (settings or Settings()).list_liked) if i in known]
-    contributions = model.matrix()[np.searchsorted(model.ids, liked)].toarray().astype(np.float64)
-    scores = contributions.sum(axis=0)
-    top = np.argsort(-scores, kind="stable")[:TOP] if liked else []
+    counted = [e for e in evidence_entries(entries, settings) if e["id"] in known]
+    liked = [k for k, e in enumerate(counted) if e["liked"]]
+    top, added = [], np.empty((0, 0))
+    if liked:
+        scores = score(counted, model, net, settings)
+        top = np.argsort(-scores, kind="stable")[:TOP]
+        added = np.array([(scores - score(counted[:k] + counted[k + 1 :], model, net, settings))[top] for k in liked])
     return {
         "entries": [{"id": i, "status": status, "score": score} for i, status, score in entries],
-        "liked": liked,
+        "evidence": [{k: round(v, 6) if isinstance(v, float) else v for k, v in e.items()} for e in counted],
         "top": [
             {
-                "id": int(model.ids[c]),
-                "score": round(scores[c], 6),
+                "id": int(net.candidates[c]),
+                "score": round(scores[c], 4),
                 "because": [
-                    {"id": liked[k], "weight": round(contributions[k, c], 6)}
-                    for k in np.argsort(-contributions[:, c], kind="stable")[:BECAUSE]
-                    if contributions[k, c] > 0
+                    {"id": counted[liked[k]]["id"], "adds": round(added[k, t], 4)}
+                    for k in np.argsort(-added[:, t], kind="stable")[:BECAUSE]
+                    if added[k, t] >= MIN_ADDED
                 ],
-                "positive": int((contributions[:, c] > 0).sum()),
+                "positive": int((added[:, t] >= MIN_ADDED).sum()),
             }
-            for c in top
+            for t, c in enumerate(top)
         ],
     }
 
 
-def make(model):
-    return {name: expected(entries, model) for name, entries in LISTS.items()}
+def make(model, net):
+    return {name: expected(entries, model, net) for name, entries in LISTS.items()}
 
 
-def to_json(model):
-    return json.dumps(make(model), indent=1) + "\n"
+def to_json(model, net):
+    return json.dumps(make(model, net), indent=1) + "\n"
