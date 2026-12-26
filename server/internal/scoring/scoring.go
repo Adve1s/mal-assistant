@@ -2,6 +2,7 @@ package scoring
 
 import (
 	"cmp"
+	"iter"
 	"math"
 	"slices"
 	"sort"
@@ -80,27 +81,10 @@ func (r *Result) Reasons(picks []int) [][]Reason {
 	if len(picks) == 0 {
 		return nil // Filters can match nothing, and the loop below is slow.
 	}
-	m := r.model
-	hidden := make([]float64, len(m.net.gain))
-	m.net.hidden(hidden, r.total)
-
 	reasons := make([][]Reason, len(picks))
-	without := total{sum: make([]float64, len(m.net.gain))}
-	change := make([]float64, len(m.net.gain))
-	for _, e := range r.evidence {
-		if !e.liked {
-			continue
-		}
-		copy(without.sum, r.total.sum)
-		without.entries, without.squares = r.total.entries, r.total.squares
-		m.net.add(&without, e, -1)
-		m.net.hidden(change, without)
-		for i := range change {
-			change[i] = hidden[i] - change[i]
-		}
+	for e, change := range r.changes() {
 		for i, c := range picks {
-			adds := m.net.output.dot(c, change) + linearWeight*m.linear.weight(e, m.columnOf[c])
-			if adds >= minAdded {
+			if adds := r.model.adds(e, change, c); adds >= minAdded {
 				reasons[i] = append(reasons[i], Reason{e.animeID, adds})
 			}
 		}
@@ -109,6 +93,55 @@ func (r *Result) Reasons(picks []int) [][]Reason {
 		slices.SortStableFunc(of, func(a, b Reason) int { return cmp.Compare(b.Adds, a.Adds) })
 	}
 	return reasons
+}
+
+// WithReason returns those of picks for which Reasons finds any, in the same order. It is much
+// faster than Reasons for many picks, because it stops looking at a pick after the first reason.
+func (r *Result) WithReason(picks []int) []int {
+	found := make([]bool, len(r.Scores))
+	open := slices.Clone(picks)
+	for e, change := range r.changes() {
+		open = slices.DeleteFunc(open, func(c int) bool {
+			found[c] = r.model.adds(e, change, c) >= minAdded
+			return found[c]
+		})
+		if len(open) == 0 {
+			break
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(picks), func(c int) bool { return !found[c] })
+}
+
+// changes goes over the liked entries, with how much each changes the net's hidden values. The
+// slice is reused for the next entry.
+func (r *Result) changes() iter.Seq2[evidence, []float64] {
+	return func(yield func(evidence, []float64) bool) {
+		n := &r.model.net
+		hidden := make([]float64, len(n.gain))
+		n.hidden(hidden, r.total)
+		without := total{sum: make([]float64, len(n.gain))}
+		change := make([]float64, len(n.gain))
+		for _, e := range r.evidence {
+			if !e.liked {
+				continue
+			}
+			copy(without.sum, r.total.sum)
+			without.entries, without.squares = r.total.entries, r.total.squares
+			n.add(&without, e, -1)
+			n.hidden(change, without)
+			for i := range change {
+				change[i] = hidden[i] - change[i]
+			}
+			if !yield(e, change) {
+				return
+			}
+		}
+	}
+}
+
+// adds returns how much e adds to the score of candidate c.
+func (m *Model) adds(e evidence, change []float64, c int) float64 {
+	return m.net.output.dot(c, change) + linearWeight*m.linear.weight(e, m.columnOf[c])
 }
 
 func (m *Model) findEvidence(entries []mal.ListEntry) []evidence {

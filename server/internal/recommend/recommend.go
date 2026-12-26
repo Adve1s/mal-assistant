@@ -3,6 +3,7 @@ package recommend
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 
 	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
@@ -14,6 +15,10 @@ const (
 	maxPicks          = 20
 	notInterestedCost = 4 // Subtracted from the score x the average similarity to anime not interested in.
 	namedReasons      = 2
+
+	// With this many liked anime, in practice every candidate has a reason. Checking them all
+	// would then only take time: about as much as everything else together.
+	enoughLiked = 50
 )
 
 // Request is what a visitor asks for. Entries and NotInterested must not have the same
@@ -34,16 +39,9 @@ type Result struct {
 type Pick struct {
 	Anime   *catalogue.Anime
 	Planned bool // It is on the visitor's plan-to-watch list.
-	// Because has one or two liked anime that did most for the pick, and More counts the others.
+	// Because has the one or two liked anime that did most for the pick, and More counts the others.
 	Because []*catalogue.Anime
 	More    int
-}
-
-// candidate is an anime that may become a pick.
-type candidate struct {
-	anime *catalogue.Anime
-	index int // In scoring.Model.Candidates.
-	score float64
 }
 
 // Recommend picks from the anime the models know. Without any liked anime it finds nothing,
@@ -55,28 +53,19 @@ func Recommend(model *scoring.Model, snapshot *catalogue.Snapshot, request Reque
 	}
 	list := readList(snapshot, request)
 	candidates := findCandidates(model, snapshot, list, request, scored.Scores)
+	if len(scored.Liked) < enoughLiked {
+		candidates = scored.WithReason(candidates)
+	}
 	result := Result{Matching: len(candidates)}
-	// Nearly always the first batch is enough. The next ones grow, because each costs about the
-	// same time however many anime are in it.
-	for size := maxPicks; len(result.Picks) < maxPicks && len(candidates) > 0; size *= 4 {
-		batch := candidates[:min(size, len(candidates))]
-		candidates = candidates[len(batch):]
-		indexes := make([]int, len(batch))
-		for i, c := range batch {
-			indexes[i] = c.index
+	candidates = candidates[:min(maxPicks, len(candidates))]
+	for i, reasons := range scored.Reasons(candidates) {
+		because, more := explain(snapshot, reasons)
+		if len(because) == 0 { // Very rare here.
+			result.Matching--
+			continue
 		}
-		for i, reasons := range scored.Reasons(indexes) {
-			if len(result.Picks) == maxPicks {
-				break
-			}
-			because, more := explain(snapshot, reasons)
-			if len(because) == 0 {
-				result.Matching--
-				continue
-			}
-			a := batch[i].anime
-			result.Picks = append(result.Picks, Pick{Anime: a, Planned: list.planned[a.ID], Because: because, More: more})
-		}
+		a := snapshot.ByID[model.Candidates[candidates[i]]]
+		result.Picks = append(result.Picks, Pick{Anime: a, Planned: list.planned[a.ID], Because: because, More: more})
 	}
 	return result
 }
@@ -110,40 +99,33 @@ func readList(snapshot *catalogue.Snapshot, request Request) list {
 }
 
 // findCandidates returns the best anime of each franchise that has one the rules and filters
-// allow, the highest score first.
-func findCandidates(model *scoring.Model, snapshot *catalogue.Snapshot, list list, request Request, scores []float64) []candidate {
+// allow, the highest score first, as indexes in scoring.Model.Candidates.
+func findCandidates(model *scoring.Model, snapshot *catalogue.Snapshot, list list, request Request, scores []float64) []int {
 	average := mean(scores)
-	similarity := model.Similarity(request.NotInterested) // Nil when there is nothing to compare with.
+	adjusted := slices.Clone(scores)
+	for i, similarity := range model.Similarity(request.NotInterested) {
+		adjusted[i] -= notInterestedCost * similarity
+	}
 
-	best := map[int]candidate{} // By franchise.
+	best := map[int]int{} // Candidate by franchise.
 	for i, id := range model.Candidates {
 		a := snapshot.ByID[id]
 		// The rules are checked again because the catalogue can be newer than the models.
-		// Similarity only changes the order. Otherwise hiding an anime could bring in others,
-		// because it raises the scores of those that are very different.
+		// The average is compared with the score before "Not interested", which also raises the
+		// scores of very different anime. Otherwise hiding one anime could bring in others.
 		if a == nil || !a.Recommendable || scores[i] <= average ||
 			list.hiddenFranchises[a.Franchise] ||
 			request.Filters.HidePlanned && list.plannedFranchises[a.Franchise] ||
 			!request.Filters.match(a) {
 			continue
 		}
-		score := scores[i]
-		if similarity != nil {
-			score -= notInterestedCost * similarity[i]
-		}
-		if other, ok := best[a.Franchise]; !ok || score > other.score {
-			best[a.Franchise] = candidate{a, i, score}
+		if other, ok := best[a.Franchise]; !ok || adjusted[i] > adjusted[other] {
+			best[a.Franchise] = i
 		}
 	}
-
-	candidates := make([]candidate, 0, len(best))
-	for _, c := range best {
-		candidates = append(candidates, c)
-	}
-	slices.SortFunc(candidates, func(a, b candidate) int {
-		return cmp.Or(cmp.Compare(b.score, a.score), cmp.Compare(a.index, b.index))
+	return slices.SortedFunc(maps.Values(best), func(a, b int) int {
+		return cmp.Or(cmp.Compare(adjusted[b], adjusted[a]), cmp.Compare(a, b))
 	})
-	return candidates
 }
 
 // explain names the liked anime that add most, from different franchises, and counts the others.

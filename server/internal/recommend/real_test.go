@@ -44,8 +44,8 @@ func realCatalogue(t testing.TB) *catalogue.Snapshot {
 func TestFamousAnimeCanBeRecommended(t *testing.T) {
 	snapshot := realCatalogue(t)
 	for _, id := range []int{16498, 30276} { // Attack on Titan, One Punch Man
-		if a := snapshot.ByID[id]; !a.Recommendable || !slices.Contains(model.Candidates, id) {
-			t.Errorf("%s can't be recommended", a.Title)
+		if a := snapshot.ByID[id]; a == nil || !a.Recommendable || !slices.Contains(model.Candidates, id) {
+			t.Errorf("anime %d can't be recommended", id)
 		}
 	}
 }
@@ -145,7 +145,7 @@ func checkRules(t *testing.T, snapshot *catalogue.Snapshot, entries []mal.ListEn
 		}
 		for _, r := range a.Relations {
 			b := snapshot.ByID[r.AnimeID]
-			if b != nil && slices.Contains([]string{"prequel", "parent_story", "full_story"}, r.Type) && b.StartDate < a.StartDate {
+			if b != nil && slices.Contains([]string{"prequel", "parent_story", "full_story"}, r.Type) && b.StartDate != "" && b.StartDate < a.StartDate && !strings.HasPrefix(a.StartDate, b.StartDate) {
 				t.Errorf("%s comes after %s", a.Title, b.Title)
 			}
 		}
@@ -187,8 +187,9 @@ func BenchmarkRecommend(b *testing.B) {
 	}
 	for _, n := range []int{20, 300, 1000, 3000} {
 		var entries []mal.ListEntry
+		among := min(3*n, len(known)) // The most popular, as on real lists.
 		for i := range n {
-			entries = append(entries, mal.ListEntry{AnimeID: known[i*len(known)/n].ID, Status: "completed", Score: 5 + i%6})
+			entries = append(entries, mal.ListEntry{AnimeID: known[i*among/n].ID, Status: "completed", Score: 5 + i%6})
 		}
 		first := Recommend(model, snapshot, Request{Entries: entries})
 		if len(first.Picks) < 3 {

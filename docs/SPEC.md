@@ -155,8 +155,8 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 | Most popular | 34% | 6% | 35% |
 
 - The model files `model.bin` (18 MB) and `net.bin` (20 MB) are committed and embedded in the binary. They contain MAL IDs and weights, and nothing about users.
-- On the Linode, main picks take about 13 ms for a list of 300 entries, 30 ms for 1,000 and 85 ms for 3,000, and up to twice that when the host is busy. "Not interested" adds 4 ms, however many anime it has. Requests share one CPU, so 20 at the same moment take 0.3-0.6 s with 300 entries and 0.7 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk.
-- Together with the catalogue the app then uses 60-115 MB, about 40 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
+- On the Linode, main picks take about 13 ms for a list of 300 entries, 33 ms for 1,000 and 85 ms for 3,000, and up to twice that when the host is busy. "Not interested" adds about 4 ms, however many anime it has. Requests share one CPU, so 20 at the same moment take 0.25-0.4 s with 300 entries and 0.6-0.8 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk.
+- Together with the catalogue the app then uses 60-120 MB, about 40 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
 - One command on the owner's PC (8 GB RAM) repeats the training from the dataset and the SQLite catalogue. See [training/README.md](../training/README.md).
 
 ### Hosting

@@ -290,3 +290,27 @@ func TestFilters(t *testing.T) {
 		})
 	}
 }
+
+// On a short list many anime score above average without a reason, and those don't count.
+func TestMatchingCountsOnlyPicksWithReasons(t *testing.T) {
+	scored := model.Score(liked)
+	average := mean(scored.Scores)
+	above, want := 0, 0
+	all := make([]int, len(model.Candidates))
+	for i := range all {
+		all[i] = i
+	}
+	for i, reasons := range scored.Reasons(all) {
+		onList := slices.ContainsFunc(liked, func(e mal.ListEntry) bool { return e.AnimeID == model.Candidates[i] })
+		if scored.Scores[i] <= average || onList {
+			continue
+		}
+		above++
+		if len(reasons) > 0 {
+			want++
+		}
+	}
+	if got := Recommend(model, madeUp(nil), Request{Entries: liked}).Matching; got != want || want == above {
+		t.Errorf("got %d, want %d of %d", got, want, above)
+	}
+}

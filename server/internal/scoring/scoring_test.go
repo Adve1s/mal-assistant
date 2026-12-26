@@ -167,6 +167,25 @@ func TestReasonsMatchScoringWithout(t *testing.T) {
 	}
 }
 
+func TestWithReason(t *testing.T) {
+	m := loadModel(t)
+	for _, n := range []int{0, 1, 5, 100} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			result := m.Score(madeUpList(m, n))
+			picks := best(result.Scores, 1000)
+			var want []int
+			for i, reasons := range result.Reasons(picks) {
+				if len(reasons) > 0 {
+					want = append(want, picks[i])
+				}
+			}
+			if got := result.WithReason(picks); !slices.Equal(got, want) {
+				t.Errorf("got %d picks, want %d", len(got), len(want))
+			}
+		})
+	}
+}
+
 func TestSilu(t *testing.T) {
 	for x := -20.0; x <= 20; x += 0.0007 {
 		if got, want := silu(x), x/(1+math.Exp(-x)); math.Abs(got-want) > 1e-6 {
