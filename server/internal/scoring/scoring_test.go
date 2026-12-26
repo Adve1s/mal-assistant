@@ -167,6 +167,19 @@ func TestReasonsMatchScoringWithout(t *testing.T) {
 	}
 }
 
+func TestSilu(t *testing.T) {
+	for x := -20.0; x <= 20; x += 0.0007 {
+		if got, want := silu(x), x/(1+math.Exp(-x)); math.Abs(got-want) > 1e-6 {
+			t.Fatalf("silu(%f) = %f, want %f", x, got, want)
+		}
+	}
+	for _, x := range []float64{-16, 16} {
+		if got, want := silu(x), x/(1+math.Exp(-x)); math.Abs(got-want) > 1e-12 {
+			t.Errorf("silu(%f) = %f, want %f", x, got, want)
+		}
+	}
+}
+
 // Score and weight index with the columns, and weight searches them.
 func TestColumnsAreAscendingAndKnown(t *testing.T) {
 	m := loadModel(t)

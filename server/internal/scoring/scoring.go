@@ -211,8 +211,28 @@ func (n *net) hidden(result []float64, t total) {
 	length := math.Log1p(2*float64(t.entries))/4 - 1
 	for i, v := range t.sum {
 		x := (v-mean)*factor*n.gain[i] + n.shift[i] + length*n.length[i]
-		result[i] = x / (1 + math.Exp(-x))
+		result[i] = silu(x)
 	}
+}
+
+// siluTable has silu(-16), silu(-16 + 1/256) and so on up to silu(16).
+var siluTable = func() (table [32*256 + 1]float64) {
+	for i := range table {
+		x := float64(i)/256 - 16
+		table[i] = x / (1 + math.Exp(-x))
+	}
+	return table
+}()
+
+// silu returns x / (1 + e^-x), at most 0.000001 off. It draws a straight line between two values
+// from the table, because math.Exp would make Reasons almost twice as slow.
+func silu(x float64) float64 {
+	at := (x + 16) * 256
+	if !(at >= 0 && at < 32*256) {
+		return x / (1 + math.Exp(-x))
+	}
+	i := int(at)
+	return siluTable[i] + (at-float64(i))*(siluTable[i+1]-siluTable[i])
 }
 
 // dot returns the sum of the row's numbers x values.

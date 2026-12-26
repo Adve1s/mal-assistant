@@ -154,8 +154,8 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 | Most popular | 34% | 6% | 35% |
 
 - The model files `model.bin` (18 MB) and `net.bin` (20 MB) are committed and embedded in the binary. They contain MAL IDs and weights, and nothing about users.
-- On the Linode, one request takes about 15 ms for a list of 300 entries (6 for the scores, 9 for the reasons of 20 picks), 40 ms for 1,000 and 110 ms for 3,000, and up to twice that when the host is busy. Requests share one CPU, so 20 at the same moment take up to 0.3 s with 300 entries and 0.9 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk.
-- Together with the catalogue the app then uses about 80 MB, 35 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
+- On the Linode, one request takes about 11 ms for a list of 300 entries (half for the scores, half for the reasons of 20 picks), 28 ms for 1,000 and 80 ms for 3,000, and up to twice that when the host is busy. Requests share one CPU, so 20 at the same moment take up to 0.2 s with 300 entries and 0.5-1.1 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk.
+- Together with the catalogue the app then uses 60-100 MB, about 40 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
 - One command on the owner's PC (8 GB RAM) repeats the training from the dataset and the SQLite catalogue. See [training/README.md](../training/README.md).
 
 ### Hosting
@@ -190,7 +190,7 @@ The mock-ups are in [design/](design/): open `design/index.html` in a browser to
 | MAL client | Tests against a fake MAL server: spacing, visitor priority, block and recovery, private, missing, empty and 1,000+ entry lists. |
 | Jobs | Tests: resume after a restart, keep old data after a failure. On the Linode: three daily refreshes in a row without help. |
 | Privacy | A test sends a marker username through every success and error path and finds it in no log or database. On the Linode: a POST cut off mid-body over HTTPS leaves no IP or username in Caddy's or the app's log. |
-| Load | 20 visitors at once against the fake MAL server on the Linode: at least 15 get picks and the rest a clear message (raise the per-IP limit for the test), `/recommendations` p95 under 300 ms, memory under 200 MB, and `our-players` health checks stay up. |
+| Load | 20 visitors at once, with 300 entries each, against the fake MAL server on the Linode: at least 15 get picks and the rest a clear message (raise the per-IP limit for the test), `/recommendations` p95 under 300 ms, memory under 200 MB, and `our-players` health checks stay up. |
 | Website | Vitest for storage, expiry, errors and filters. By hand on a phone and a desktop: every message, keyboard use, and Lighthouse accessibility of at least 95. |
 
 Tests never call MAL. Fixtures contain no real user's list.
