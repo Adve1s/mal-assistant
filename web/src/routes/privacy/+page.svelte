@@ -15,11 +15,9 @@
 		cookies. Your list is saved in your browser, not on the server.
 	</p>
 	<p>
-		Tsugimi is a personal project by Adveis, who is responsible for your data. Write to <a
-			href="mailto:{contact}"
-		>
-			{contact}
-		</a> about anything on this page.
+		Tsugimi is a personal project by Adveis, who is responsible for your data. For questions, write
+		to
+		<a href="mailto:{contact}">{contact}</a>.
 	</p>
 
 	<h2>What happens with your list</h2>
@@ -42,8 +40,8 @@
 	<p>
 		Your username, list, filters and hidden anime stay in your browser’s storage, so that you don’t
 		have to start over. After 30 days without loading your list again they are no longer used, and
-		they are deleted the next time you open Tsugimi. “Clear saved list” at the bottom of the page
-		deletes them at once.
+		they are deleted the next time you open Tsugimi. “Clear saved list”, at the bottom of the page
+		when there is a list, deletes them at once.
 	</p>
 
 	<h2>What the server keeps</h2>
@@ -63,31 +61,33 @@
 	<h2>Who else gets data</h2>
 	<ul>
 		<li>
-			MyAnimeList gets your username from the Tsugimi server, without your IP address. Cover images
-			come straight from MyAnimeList, so your browser shows it your IP address, as when you visit
-			any website. What it does with them is in
+			MyAnimeList, which is outside the EU, gets your username from the Tsugimi server so that it
+			can send your list. It doesn’t get your IP address with it. Cover images come straight from
+			MyAnimeList, so your browser shows it your IP address, as when you visit any website. What it
+			does with this data is in
 			<a href="https://myanimelist.net/about/privacy_policy">its own privacy policy</a>.
 		</li>
 		<li>Akamai (Linode) hosts the server, in Germany. All traffic passes through its network.</li>
 		<li>
-			If you send an email, the email providers involved handle it. It’s kept only as long as it’s
-			needed to help you.
+			If you send an email, the email providers involved handle it. Your email is kept only as long
+			as it’s needed to help you.
 		</li>
 	</ul>
 	<p>Your data is never sold or used for ads.</p>
 
 	<h2>Why this is allowed</h2>
 	<p>
-		Your username and list are used because you ask for picks and agree to this policy. You can
-		change your mind at any time with “Clear saved list”. Using your IP address and keeping a log
-		are needed to keep the site working and safe from abuse.
+		Your username and list are used with your consent, to find the picks you ask for. You can
+		withdraw it at any time with “Clear saved list”, which doesn’t change what happened before.
+		Using your IP address, keeping a log and answering emails are based on legitimate interest:
+		keeping the site working and safe from abuse, and being able to reply to you.
 	</p>
 
 	<h2>Your rights</h2>
 	<p>
-		You can ask what data there is about you, have it corrected or deleted, and object to its use.
-		The server has nothing saved about you, so this mostly concerns emails you’ve sent. You can also
-		complain to the data protection authority where you live.
+		You can ask what data there is about you, get a copy, have it corrected or deleted, and limit or
+		object to its use. The server has nothing saved about you, so this mostly concerns emails you’ve
+		sent. You can also complain to the data protection authority where you live.
 	</p>
 
 	<h2>Children</h2>
@@ -104,8 +104,8 @@
 
 	<h2>Changes</h2>
 	<p>
-		Changes to this policy appear here with a new date. If your data is to be used in a new way,
-		Tsugimi asks you first.
+		Changes to this policy appear here with a new date. If Tsugimi ever wants to use your data in a
+		new way, it will ask you first.
 	</p>
 </main>
 
