@@ -79,6 +79,24 @@ func TestRoutes(t *testing.T) {
 	}
 }
 
+func TestCaching(t *testing.T) {
+	handler := New(slog.New(slog.DiscardHandler), fstest.MapFS{
+		"index.html":            {Data: []byte("home page")},
+		"_app/immutable/app.js": {Data: []byte("script")},
+	}, healthy, noAPI).Handler
+	for path, want := range map[string]string{
+		"/":                        "no-cache",
+		"/_app/immutable/app.js":   "max-age=31536000, immutable",
+		"/_app/immutable/older.js": "", // Missing, perhaps only during a deploy.
+	} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest("GET", path, nil))
+		if got := res.Header().Get("Cache-Control"); got != want {
+			t.Errorf("%s: Cache-Control = %q, want %q", path, got, want)
+		}
+	}
+}
+
 func TestDataHealthProblem(t *testing.T) {
 	handler := New(slog.New(slog.DiscardHandler), fstest.MapFS{}, func() error {
 		return errors.New("the catalogue is 80 hours old")

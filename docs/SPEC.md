@@ -97,6 +97,8 @@ One Go process does everything. The only Go dependency is `modernc.org/sqlite`; 
 
 The website build is embedded in the Go binary. Use `//go:embed all:<directory>`: without `all:`, Go silently skips SvelteKit's `_app` directory and the site loads without scripts. Keep a committed placeholder in the embedded directory, because Go fails to compile without it and `scripts/check` doesn't build the site first. The Dockerfile copies the real build over it.
 
+In `web/`, `src/lib/visitor.svelte.ts` holds the visitor's list and all steps of loading it, and `src/lib/storage.ts` is the only code that touches the browser's storage. Raise its `version` when the stored shape changes. Pages are prerendered, so read the storage only after `visitor.ready`. The site's scripts are one bundle, so that opening a page never needs another download.
+
 ### API
 
 All under `/api/v1`, JSON, usable by a future Android app.

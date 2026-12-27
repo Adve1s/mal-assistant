@@ -7,6 +7,7 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -24,7 +25,7 @@ func New(logger *slog.Logger, website fs.FS, dataHealth func() error, registerAP
 		}
 		health(w, r)
 	})
-	mux.Handle("GET /", http.FileServerFS(website))
+	mux.Handle("GET /", cached(http.FileServerFS(website)))
 
 	return &http.Server{
 		Handler: logRequests(logger, mux),
@@ -38,6 +39,20 @@ func New(logger *slog.Logger, website fs.FS, dataHealth func() error, registerAP
 		// them all also hides others, such as failures to accept connections.
 		ErrorLog: log.New(io.Discard, "", 0),
 	}
+}
+
+// cached tells browsers what they can keep. SvelteKit puts a hash of the content in the names
+// under immutable, so those files never change. Embedded files have no date that a browser
+// could ask about, so it gets the others, which are small, each time.
+func cached(files http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		value := "no-cache"
+		if strings.HasPrefix(r.URL.Path, "/_app/immutable/") {
+			value = "max-age=31536000, immutable"
+		}
+		w.Header().Set("Cache-Control", value) // The file server removes it from errors.
+		files.ServeHTTP(w, r)
+	})
 }
 
 func health(w http.ResponseWriter, _ *http.Request) {

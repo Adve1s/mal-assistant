@@ -1,0 +1,46 @@
+import type { Entry } from './api';
+
+/** Everything the browser keeps about a visitor. */
+export interface Saved {
+	username: string;
+	entries: Entry[];
+	loadedAt: number; // When the list came from MAL, in milliseconds since 1970.
+}
+
+const key = 'tsugimi';
+const version = 1; // Raise it when Saved changes, so that older data is dropped.
+export const keepFor = 30 * 24 * 60 * 60 * 1000; // The privacy policy promises it.
+
+// Storage can be full or blocked. The site then works until the tab is closed.
+
+export function write(saved: Saved): void {
+	try {
+		localStorage.setItem(key, JSON.stringify({ version, ...saved }));
+	} catch {
+		remove(); // Or the previous list would come back later.
+	}
+}
+
+/** Returns what is saved and not too old. Anything else in its place is deleted. */
+export function read(now = Date.now()): Saved | undefined {
+	try {
+		const text = localStorage.getItem(key);
+		if (text === null) return undefined;
+		const { version: savedVersion, ...saved } = JSON.parse(text) as Saved & { version: number };
+		const age = now - saved.loadedAt;
+		// A negative age means that the clock was wrong, so the real one is unknown.
+		if (savedVersion === version && age >= 0 && age < keepFor) return saved;
+	} catch {
+		// Blocked, or not ours.
+	}
+	remove();
+	return undefined;
+}
+
+export function remove(): void {
+	try {
+		localStorage.removeItem(key);
+	} catch {
+		// Blocked, so there is nothing to delete.
+	}
+}

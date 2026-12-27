@@ -1,0 +1,183 @@
+@font-face {
+	font-family: 'Dela Gothic One';
+	src: url('./lib/fonts/dela-gothic-one.woff2') format('woff2');
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Zen Kaku Gothic New';
+	src: url('./lib/fonts/zen-kaku-gothic-new-400.woff2') format('woff2');
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Zen Kaku Gothic New';
+	src: url('./lib/fonts/zen-kaku-gothic-new-700.woff2') format('woff2');
+	font-weight: 700;
+	font-display: swap;
+}
+
+:root {
+	color-scheme: dark;
+	--ground: #211c22;
+	--raised: #2e272f;
+	--line: #83768a;
+	--muted: #bbb0ba;
+	--paper: #f5efe8;
+	--next: #f4a6bc; /* Only for "what's next": the empty poster, planned badge, focus. */
+	--gutter: clamp(16px, 4vw, 48px);
+	--display: 'Dela Gothic One', 'Zen Kaku Gothic New', sans-serif;
+}
+
+* {
+	box-sizing: border-box;
+}
+body {
+	display: flex;
+	flex-direction: column;
+	min-height: 100dvh;
+	margin: 0;
+	background: var(--ground);
+	color: var(--paper);
+	font:
+		16px/1.5 'Zen Kaku Gothic New',
+		system-ui,
+		sans-serif;
+	overflow-x: clip;
+}
+h1,
+h2,
+h3,
+p {
+	margin: 0;
+}
+p {
+	text-wrap: pretty;
+}
+h1,
+h2 {
+	font-family: var(--display);
+	font-weight: 400;
+	line-height: 1.15;
+	text-wrap: balance;
+}
+h1 {
+	font-size: clamp(30px, 4.6vw, 52px);
+}
+h2 {
+	font-size: clamp(24px, 3vw, 34px);
+}
+a {
+	color: inherit;
+	text-underline-offset: 3px;
+}
+[hidden] {
+	display: none !important;
+}
+:focus-visible {
+	outline: 3px solid var(--next);
+	outline-offset: 3px;
+}
+.wrap {
+	width: 100%;
+	max-width: 1296px;
+	margin-inline: auto;
+	padding-inline: var(--gutter);
+}
+.muted {
+	color: var(--muted);
+}
+
+/* Pink can't be seen on the light boxes. */
+.notice :focus-visible,
+.toast :focus-visible {
+	outline-color: var(--ground);
+}
+
+/* Buttons */
+button,
+.button {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+.primary,
+.secondary {
+	min-height: 48px;
+	padding: 10px 20px;
+	border-radius: 4px;
+	font-weight: 700;
+}
+.primary {
+	background: var(--paper);
+	color: var(--ground);
+	border: 0;
+}
+.primary:hover {
+	background: #fff;
+}
+.secondary {
+	background: none;
+	border: 1px solid var(--line);
+}
+.secondary:hover {
+	background: var(--raised);
+}
+.quiet {
+	min-height: 44px;
+	padding: 0;
+	background: none;
+	border: 0;
+	text-decoration: underline;
+	text-decoration-color: var(--line);
+	text-underline-offset: 4px;
+}
+a.quiet {
+	padding-block: 10px;
+}
+.quiet:hover {
+	text-decoration-color: currentColor;
+}
+
+/* Header and footer */
+.top {
+	padding-block: 18px;
+}
+.wordmark {
+	font: 22px/1 var(--display);
+	text-decoration: none;
+}
+main {
+	flex: 1;
+	padding-bottom: 72px;
+}
+footer {
+	padding-block: 24px 40px;
+	background: var(--raised);
+	font-size: 15px;
+}
+footer .wrap {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 28px;
+	align-items: center;
+}
+footer a {
+	padding-block: 10px;
+}
+footer p {
+	flex: 1 1 340px;
+}
+
+/* Messages */
+.notice {
+	padding: 16px 18px;
+	border-radius: 4px;
+	background: var(--paper);
+	color: var(--ground);
+}
+.notice strong {
+	display: block;
+	font-size: 18px;
+}
+.notice .quiet {
+	text-decoration-color: currentColor;
+}

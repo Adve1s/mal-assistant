@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// BaseURL is the real API. Tests use a fake server instead.
+// BaseURL is the real API. Tests, and internal/mal/maltest/fakemal, use a fake one.
 const BaseURL = "https://api.myanimelist.net/v2"
 
 // Starting values to tune.

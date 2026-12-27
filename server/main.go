@@ -80,7 +80,7 @@ func run(log *slog.Logger) error {
 
 	// Deferred calls run last to first: the jobs stop, then the MAL client they use, and
 	// then the database closes.
-	client := mal.New(log, mal.BaseURL, cfg.malClientID)
+	client := mal.New(log, cfg.malBaseURL, cfg.malClientID)
 	server, anime, err := assemble(ctx, log, client, cfg.databasePath)
 	if err != nil {
 		return err
