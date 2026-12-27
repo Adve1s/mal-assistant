@@ -56,7 +56,7 @@ func madeUp(change func(byID map[int]*catalogue.Anime)) *catalogue.Snapshot {
 	if change != nil {
 		change(byID)
 	}
-	return catalogue.NewSnapshot(time.Time{}, anime, nil)
+	return catalogue.NewSnapshot(time.Date(2026, 12, 27, 21, 0, 0, 0, time.UTC), anime, nil)
 }
 
 func ids(picks []Pick) []int {

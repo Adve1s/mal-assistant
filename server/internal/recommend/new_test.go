@@ -4,7 +4,6 @@ import (
 	"math"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
 	"github.com/Adve1s/mal-assistant/server/internal/mal"
@@ -125,7 +124,6 @@ func TestNewRules(t *testing.T) {
 func TestNewFavoursRecentAnime(t *testing.T) {
 	const recent = firstNewID + allNew - 1 // The least popular.
 	snapshot := withNew(func(byID map[int]*catalogue.Anime) { byID[recent].StartDate = "2026-10-01" })
-	snapshot = catalogue.NewSnapshot(time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC), snapshot.Anime, nil)
 	if got := ids(recommendAll(snapshot, Request{}).New.Picks); got[0] != recent {
 		t.Errorf("got %v, want %d first", got, recent)
 	}
@@ -206,12 +204,11 @@ func TestLowerSimilar(t *testing.T) {
 
 // The same cases as in training/test_training.py.
 func TestListUsersForAge(t *testing.T) {
-	now := time.Date(2026, 12, 27, 21, 0, 0, 0, time.UTC)
 	var anime []*catalogue.Anime
 	for _, date := range []string{"2026-09-18", "2025-11-22", "2026-12-20", "2026-11-27", "2026-11", "2026"} {
 		anime = append(anime, &catalogue.Anime{ListUsers: 10_000, StartDate: date})
 	}
-	got := listUsersForAge(anime, now)
+	got := listUsersForAge(anime, madeUp(nil).RefreshedAt)
 	for i, days := range []float64{100, 400, 30, 30, 56, 360} {
 		if want := math.Log(10_000 / math.Sqrt(days)); math.Abs(got[i]-want) > 1e-9 {
 			t.Errorf("%s: got %v, want %v", anime[i].StartDate, got[i], want)

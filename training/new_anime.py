@@ -3,7 +3,8 @@
     uv run new_anime.py
 
 The table also says how many of the real New picks started in the last 90 days, how many users get
-one of those, and how many picks a user shares with the unpersonalised ones and with another user. Uses the committed models. The server's version is in server/internal/recommend/new.go.
+one of those, and how many picks a user shares with the unpersonalised ones and with another user.
+Uses the committed models. The server's version is in server/internal/recommend/new.go.
 """
 
 import sqlite3
