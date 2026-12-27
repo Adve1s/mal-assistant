@@ -75,6 +75,7 @@ func TestNewRules(t *testing.T) {
 	}{
 		{name: "nothing"},
 		{name: "too old", change: func(a *catalogue.Anime) { a.StartDate = "2024-12-31" }, gone: true},
+		{name: "only the year known", change: func(a *catalogue.Anime) { a.StartDate = "2025" }},
 		{name: "too few list users", change: func(a *catalogue.Anime) { a.ListUsers = 9_999 }, gone: true},
 		{name: "no score", change: func(a *catalogue.Anime) { a.Score = 0 }, gone: true},
 		{name: "not aired", change: func(a *catalogue.Anime) { a.Status = "not_yet_aired" }, gone: true},

@@ -109,6 +109,7 @@ func (r *Recommender) prepare(snapshot *catalogue.Snapshot) *prepared {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.last == nil || r.last.snapshot != snapshot {
+		r.last = nil // Two catalogues in memory are enough.
 		r.last = prepare(r.model, snapshot)
 	}
 	return r.last

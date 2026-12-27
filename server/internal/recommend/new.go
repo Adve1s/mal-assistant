@@ -14,7 +14,7 @@ import (
 // The product rules behind these are in docs/SPEC.md. They must be the same as in
 // training/new_anime.py, which measures them. That has no "Not interested".
 const (
-	newSince     = "2025-01-01"
+	newSince     = "2025" // As text it comes before 2025-01 and 2025-01-01.
 	minListUsers = 10_000
 
 	scoreWeight         = 0.5

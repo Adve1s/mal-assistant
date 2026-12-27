@@ -52,7 +52,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 **New section**
 - Candidates: not a candidate in the models, started on or after 1 January 2025, with a MAL score and at least 10,000 list users (*start*; 490 in the December 2026 catalogue). The models cover only about half of winter 2025 and nothing from spring 2025 on, although the dataset runs to July.
 - Rank by `z(log list users) + 0.5 × z(MAL score) + 0.5 × z(taste)`. `z` is standardised over all candidates above, before the rules on relations and franchises, the visitor's exclusions and filters.
-- Taste says how much more the visitor would like the anime than a typical visitor would. Both get the models' scores for all candidates in the models, standardised. Taste is the average difference over the 50 of those that are most similar to the new anime. The typical visitor has completed the 30 most popular anime that the models know. Without a typical visitor the New sections of two visitors share more picks.
+- Taste says how much more the visitor would like the anime than a typical visitor would. Both get the models' scores for all candidates in the models that have a MAL score, standardised. Taste is the average difference over the 50 of those that are most similar to the new anime. The typical visitor has completed the 30 most popular anime that the models know. Without a typical visitor the New sections of two visitors share more picks.
 - Similarity between two anime is the cosine over genres (weight 0.5, rare genres count more), studios (0.2), source, type and age rating (0.15), and start year (0.1, fading over about 10 years).
 - The reason names up to two genres shared with liked anime. It must not claim that similar users liked it.
 - The taste weight trades accuracy for variety. Measured on anime from 2023 and 2024 treated as new (1,255 users, 10 picks, about ± 1 point) and on the real candidates:
@@ -71,7 +71,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 - Popularity, by the API's `popularity` field (its `rank` field is the score rank): well-known 1-500, lesser-known 501-2,000, hidden gems 2,001+ (*start*).
 - Filters apply to both sections before the top picks are chosen, so a filtered list is as full as possible.
 - "Hide planned" hides the whole franchise of a planned anime.
-- Only anime that score above the visitor's average over all candidates in the models are picks. "Not interested" changes their order but not which these are. This limit doesn't apply to the New section. When fewer than 20 match, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
+- Only anime that score above the visitor's average over all candidates in the models are picks. "Not interested" changes their order but not which these are. This limit doesn't apply to the New section. When fewer match than the tab can show, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
 
 **Not interested** hides the anime's whole franchise and lowers similar anime:
 - Main picks: subtract 4 (*start*) × the average similarity to all not-interested anime, which is the cosine between the two anime's rows of the net's `output`, after subtracting the average row. Anime outside the net only get hidden and don't count for the average. With up to three disliked anime this changes about 2 of 20 picks and costs 0.2 points of hits.

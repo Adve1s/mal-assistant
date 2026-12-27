@@ -24,7 +24,7 @@ from train import MODEL, NET
 TOP = 10
 MIN_LIST_USERS = 10_000
 YEARS = 5
-NEW_SINCE = "2025-01-01"
+NEW_SINCE = "2025"  # As text it comes before 2025-01 and 2025-01-01.
 # Anime that started in this period are treated as new. The dataset ends in July 2025.
 PRETEND_NEW = ("2023-01-01", "2025-01-01")
 
@@ -146,7 +146,7 @@ def main():
     real_allowed = ~seen[:, franchise[real]] & ~later[real]
 
     score = model_scorer(data, model, net, Settings())
-    known = np.flatnonzero(in_model & ~in_period)
+    known = np.flatnonzero(in_model & ~in_period & (data.mal_score > 0))
     user_scores = score(visible)[:, known]
     others = np.random.default_rng(0).permutation(len(favourites))
 
