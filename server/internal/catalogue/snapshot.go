@@ -38,6 +38,18 @@ type Anime struct {
 	// NewSnapshot sets these from all of the above.
 	Franchise     int  // The same number for every anime of a franchise.
 	Recommendable bool // By the product rules that are the same for every visitor.
+	Sequels       Sequels
+}
+
+// Sequels sums up everything that continues an anime, also what hasn't aired yet.
+type Sequels struct {
+	Count    int
+	Episodes int // Of all together, as far as known. A movie is one.
+	// UnknownSeasons is how many series there are whose number of episodes is unknown. Episodes
+	// doesn't count them.
+	UnknownSeasons int
+	// Minimum is true when there are more than Episodes, or can be.
+	Minimum bool
 }
 
 // Relation is a link to another anime, which can be missing from the snapshot.

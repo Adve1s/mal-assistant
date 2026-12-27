@@ -120,7 +120,7 @@
 		<div class="scroll">
 			<!-- svelte-ignore a11y_autofocus -->
 			<h2 id="filters-title" tabindex="-1" autofocus>Filters</h2>
-			{@render choice('length', 'Length', lengths)}
+			{@render choice('length', 'Length with all sequels', lengths)}
 			{@render choice('popularity', 'Popularity', popularities)}
 			<label class="check">
 				<input

@@ -20,6 +20,9 @@ export interface Pick extends Titles {
 	year?: number;
 	airing: boolean;
 	planned: boolean;
+	sequels?: number; // Also those that haven't aired yet.
+	totalEpisodes?: number; // With the sequels.
+	totalIsMinimum?: boolean; // Some sequel's number of episodes is unknown.
 	because?: Titles[]; // One or two liked anime that did most for the pick.
 	more?: number; // How many other liked anime are behind it.
 	sharedGenres?: string[];
@@ -37,7 +40,7 @@ export interface Genre {
 }
 
 export interface Filters {
-	length?: 'movie' | 'short' | 'long';
+	length?: 'movie' | 'short' | 'medium' | 'long' | 'very_long';
 	popularity?: 'well_known' | 'lesser_known' | 'hidden_gems';
 	hidePlanned?: boolean;
 	genres: Genre[]; // Any of these, or all when empty.

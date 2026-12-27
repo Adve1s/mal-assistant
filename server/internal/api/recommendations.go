@@ -52,6 +52,10 @@ type pick struct {
 	Airing   bool   `json:"airing"` // Still airing.
 	Planned  bool   `json:"planned"`
 
+	Sequels        int  `json:"sequels,omitempty"`
+	TotalEpisodes  int  `json:"totalEpisodes,omitempty"`  // With the sequels. Only when there are some.
+	TotalIsMinimum bool `json:"totalIsMinimum,omitempty"` // A sequel has an unknown number of episodes.
+
 	Because      []titles `json:"because,omitempty"`
 	More         int      `json:"more,omitempty"`
 	SharedGenres []string `json:"sharedGenres,omitempty"`
@@ -192,6 +196,11 @@ func newSection(s recommend.Section, genres map[int]string) section {
 			Airing:   p.Anime.Status == "currently_airing",
 			Planned:  p.Planned,
 			More:     p.More,
+			Sequels:  p.Anime.Sequels.Count,
+		}
+		if p.Anime.Sequels.Count > 0 && p.Anime.Type != "movie" && p.Anime.Episodes > 0 {
+			out.Picks[i].TotalEpisodes = p.Anime.Episodes + p.Anime.Sequels.Episodes
+			out.Picks[i].TotalIsMinimum = p.Anime.Sequels.Minimum
 		}
 		for _, b := range p.Because {
 			out.Picks[i].Because = append(out.Picks[i].Because, newTitles(b))

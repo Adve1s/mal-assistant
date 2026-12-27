@@ -67,7 +67,8 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 
 **Filters**
 - Genre: any of the selected ones.
-- Length: movie; up to 14 episodes; 15 or more. Movies match only "movie", and an unknown episode count matches only "any".
+- Length: movie; up to 14 episodes; 15 to 30; 31 to 60; 61 or more. All but "movie" count the pick and its sequels together, so that a story that goes on for years isn't short. Movies match only "movie", and a pick with an unknown episode count matches only "any".
+- Sequels are what the sequel links lead to, followed all the way and also when only the other side has the link as a prequel. They must have a type that can be recommended and not be explicit, but don't have to have aired. A movie counts as one episode. A sequel series with an unknown episode count counts as 12.
 - Popularity, by the API's `popularity` field (its `rank` field is the score rank): well-known 1-500, lesser-known 501-2,000, hidden gems 2,001+ (*start*).
 - Filters apply to both sections before the top picks are chosen, so a filtered list is as full as possible.
 - "Hide planned" hides the whole franchise of a planned anime.
@@ -79,6 +80,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 
 **Display**
 - English title first with MAL's title below, or MAL's title alone when there is no English one.
+- A pick with sequels says how many and how long all of it is: "+ 3 sequels, 49 episodes in total", or "49+" when a sequel's episode count is unknown.
 - Planned anime get a "Plan to watch" badge.
 - Each pick links to its MAL page, in a new tab.
 
@@ -116,9 +118,9 @@ All under `/api/v1`, JSON, usable by a future Android app.
 | `POST /recommendations` | `{entries, notInterested, filters}` → `{level, main, new}`. Never calls MAL. |
 | `GET /genres` | `{genres}`, each `{id, name}`: those that a pick can have. |
 
-- `filters` has `genres` (IDs), `length` (`movie`, `short`, `long`), `popularity` (`well_known`, `lesser_known`, `hidden_gems`) and `hidePlanned`. All are optional, and so is `notInterested` (IDs).
+- `filters` has `genres` (IDs), `length` (`movie`, `short`, `medium`, `long`, `very_long`), `popularity` (`well_known`, `lesser_known`, `hidden_gems`) and `hidePlanned`. All are optional, and so is `notInterested` (IDs).
 - `level` is the row of the short-list table: `popular`, `basic` or `personal`. `main` and `new` are `{matching, picks}`, where `matching` counts the picks without the limit of 20 or 10.
-- A pick is `{id, title, englishTitle, picture, type, episodes, year, airing, planned}`. Main picks add the reason as `because` (one or two anime, with titles) and `more` (how many others), new picks as `sharedGenres` (names). Unknown and empty fields are left out. So is an English title that is the same as the title.
+- A pick is `{id, title, englishTitle, picture, type, episodes, year, airing, planned}`. With sequels it also has `sequels` (how many), and unless it is a movie, `totalEpisodes` and `totalIsMinimum`. Main picks add the reason as `because` (one or two anime, with titles) and `more` (how many others), new picks as `sharedGenres` (names). Unknown and empty fields are left out. So is an English title that is the same as the title.
 - Repeated IDs, unknown fields and unknown values are a `bad_request`. `/list` never returns an anime twice.
 
 - Changing a filter or pressing "Not interested" only calls `/recommendations`, so it costs no MAL request.

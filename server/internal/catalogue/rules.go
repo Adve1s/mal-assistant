@@ -29,15 +29,77 @@ func NewSnapshot(refreshedAt time.Time, anime []*Anime, genres map[int]string) *
 	for _, a := range anime {
 		a.Recommendable = a.RelationsKnown && Allowed(a) && !s.hasEarlier(a)
 	}
+	s.setSequels()
 	return s
+}
+
+// setSequels follows the sequels of every recommendable anime all the way.
+func (s *Snapshot) setSequels() {
+	// MAL has some links on one side only, and relations of anime without a score aren't fetched.
+	next := map[int][]*Anime{}
+	for _, a := range s.Anime {
+		for _, r := range a.Relations {
+			b := s.ByID[r.AnimeID]
+			if b == nil {
+				continue
+			}
+			switch r.Type {
+			case "sequel":
+				next[a.ID] = append(next[a.ID], b)
+			case "prequel":
+				next[b.ID] = append(next[b.ID], a)
+			}
+		}
+	}
+	for _, a := range s.Anime {
+		if !a.Recommendable {
+			continue
+		}
+		a.Sequels = Sequels{}
+		reached := map[int]bool{a.ID: true}
+		for todo := []*Anime{a}; len(todo) > 0; {
+			from := todo[len(todo)-1]
+			todo = todo[:len(todo)-1]
+			for _, b := range next[from.ID] {
+				if !reached[b.ID] {
+					reached[b.ID] = true
+					todo = append(todo, b)
+					a.Sequels.add(b)
+				}
+			}
+		}
+	}
+}
+
+func (s *Sequels) add(a *Anime) {
+	if !slices.Contains(recommendableTypes, a.Type) || explicit(a) {
+		return
+	}
+	s.Count++
+	switch {
+	case a.Type == "movie":
+		s.Episodes++
+	case a.Episodes > 0:
+		s.Episodes += a.Episodes
+	case a.Type == "tv" || a.Type == "ona":
+		s.UnknownSeasons++
+		s.Minimum = true
+	default:
+		s.Episodes++
+		s.Minimum = true
+	}
 }
 
 // Allowed says whether a follows the product rules that need no relations.
 func Allowed(a *Anime) bool {
 	return slices.Contains(recommendableTypes, a.Type) &&
 		a.Status != "not_yet_aired" &&
-		a.Rating != "rx" &&
-		!slices.ContainsFunc(a.Genres, func(id int) bool { return slices.Contains(explicitGenres, id) })
+		!explicit(a)
+}
+
+func explicit(a *Anime) bool {
+	return a.Rating == "rx" ||
+		slices.ContainsFunc(a.Genres, func(id int) bool { return slices.Contains(explicitGenres, id) })
 }
 
 // setFranchises gives every group of connected anime the ID of its most popular one.

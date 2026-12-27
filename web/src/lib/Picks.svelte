@@ -1,7 +1,7 @@
 <!-- Picks as a grid of posters, or empty posters while there are none yet. -->
 <script lang="ts">
 	import type { Pick } from './api';
-	import { facts, name, reason } from './messages';
+	import { facts, name, reason, sequels } from './messages';
 
 	let { picks, onhide }: { picks?: Pick[]; onhide?: (pick: Pick, event: MouseEvent) => void } =
 		$props();
@@ -42,6 +42,7 @@
 					</h2>
 					{#if pick.englishTitle}<p class="muted">{pick.title}</p>{/if}
 					<p class="muted">{facts(pick)}</p>
+					{#if pick.sequels}<p class="muted">{sequels(pick)}</p>{/if}
 					{#if pick.planned}<p class="planned">Plan to watch</p>{/if}
 					{#if pick.because || pick.sharedGenres}
 						<p class="reason">

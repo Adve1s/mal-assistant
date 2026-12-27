@@ -331,3 +331,24 @@ func TestNoCatalogue(t *testing.T) {
 	handler.ServeHTTP(res, httptest.NewRequest("GET", "/api/v1/genres", nil))
 	assertProblem(t, res, 503, "busy", 60)
 }
+
+func TestSequelsInPicks(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		anime catalogue.Anime
+		want  pick
+	}{
+		{"none", catalogue.Anime{Type: "tv", Episodes: 12}, pick{}},
+		{"known", catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 3, Episodes: 37}}, pick{Sequels: 3, TotalEpisodes: 49}},
+		{"announced", catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 2, Episodes: 1, UnknownSeasons: 1, Minimum: true}}, pick{Sequels: 2, TotalEpisodes: 13, TotalIsMinimum: true}},
+		{"of a movie", catalogue.Anime{Type: "movie", Episodes: 1, Sequels: catalogue.Sequels{Count: 1, Episodes: 12}}, pick{Sequels: 1}},
+		{"of a series of unknown length", catalogue.Anime{Type: "tv", Sequels: catalogue.Sequels{Count: 1, Episodes: 12}}, pick{Sequels: 1}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got := newSection(recommend.Section{Picks: []recommend.Pick{{Anime: &test.anime}}}, nil).Picks[0]
+			if got.Sequels != test.want.Sequels || got.TotalEpisodes != test.want.TotalEpisodes || got.TotalIsMinimum != test.want.TotalIsMinimum {
+				t.Errorf("got %+v", got)
+			}
+		})
+	}
+}

@@ -125,3 +125,46 @@ func TestFranchise(t *testing.T) {
 		})
 	}
 }
+
+func TestSequels(t *testing.T) {
+	// with returns another anime with these properties.
+	with := func(id int, kind string, episodes int, relations ...Relation) *Anime {
+		a := aired(id, "2015", relations...)
+		a.Type, a.Episodes = kind, episodes
+		return a
+	}
+	explicit := with(2, "ova", 2)
+	explicit.Rating = "rx"
+	announced := with(2, "tv", 0)
+	announced.Status, announced.RelationsKnown = "not_yet_aired", false
+	toTwo := []Relation{{2, "sequel"}}
+
+	for _, test := range []struct {
+		name      string
+		relations []Relation // Of anime 1.
+		others    []*Anime
+		want      Sequels
+	}{
+		{"none", nil, nil, Sequels{}},
+		{"season", toTwo, []*Anime{with(2, "tv", 13)}, Sequels{Count: 1, Episodes: 13}},
+		{"movie", toTwo, []*Anime{with(2, "movie", 0)}, Sequels{Count: 1, Episodes: 1}},
+		{"announced season", toTwo, []*Anime{announced}, Sequels{Count: 1, UnknownSeasons: 1, Minimum: true}},
+		{"unknown OVA", toTwo, []*Anime{with(2, "ova", 0)}, Sequels{Count: 1, Episodes: 1, Minimum: true}},
+		{"sequel of the sequel", toTwo, []*Anime{with(2, "tv", 13, Relation{3, "sequel"}), with(3, "movie", 1)}, Sequels{Count: 2, Episodes: 14}},
+		{"behind a music video", toTwo, []*Anime{with(2, "music", 1, Relation{3, "sequel"}), with(3, "tv", 12)}, Sequels{Count: 1, Episodes: 12}},
+		{"only linked from the other side", nil, []*Anime{with(2, "tv", 13, Relation{1, "prequel"})}, Sequels{Count: 1, Episodes: 13}},
+		{"linked from both sides", toTwo, []*Anime{with(2, "tv", 13, Relation{1, "prequel"})}, Sequels{Count: 1, Episodes: 13}},
+		{"circle", toTwo, []*Anime{with(2, "tv", 13, Relation{1, "sequel"})}, Sequels{Count: 1, Episodes: 13}},
+		{"explicit", toTwo, []*Anime{explicit}, Sequels{}},
+		{"side story", []Relation{{2, "side_story"}}, []*Anime{with(2, "ova", 2)}, Sequels{}},
+		{"missing from the catalogue", toTwo, nil, Sequels{}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			a := aired(1, "2013-04-07", test.relations...)
+			NewSnapshot(time.Time{}, append(test.others, a), nil)
+			if a.Sequels != test.want {
+				t.Errorf("got %+v, want %+v", a.Sequels, test.want)
+			}
+		})
+	}
+}
