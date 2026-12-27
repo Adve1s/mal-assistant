@@ -95,6 +95,12 @@ func TestUserListUnknownValues(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			run(t, func(t *testing.T, f fixture) {
+				f.mal.SetList(marker, entry, maltest.Entry{ID: 2, Status: "dropped"})
+				got, err := f.UserList(t.Context(), marker)
+				if want := []ListEntry{{2, "dropped", 0}}; err != nil || !slices.Equal(got, want) {
+					t.Errorf("got %v and error %v, want %v", got, err, want)
+				}
+				// When nothing is valid, the format has changed.
 				f.mal.SetList(marker, entry)
 				assertUnavailable(t, f.list(t), retryAfterFailure)
 			})

@@ -3,12 +3,14 @@ package api
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
 	"github.com/Adve1s/mal-assistant/server/internal/mal"
@@ -57,29 +59,42 @@ type pick struct {
 }
 
 func (a *API) recommendations(w http.ResponseWriter, r *http.Request) {
-	select {
-	case a.open <- struct{}{}:
-		defer func() { <-a.open }()
-	default:
-		busy(busyRetry).write(w)
-		return
-	}
-	body := readBody(w, r, maxPicksBody)
+	// Longer than the server's ReadTimeout. It fails only in tests, which have no connection.
+	http.NewResponseController(w).SetReadDeadline(time.Now().Add(uploadTime))
+	held := &heldBody{ReadCloser: r.Body, total: &a.held}
+	defer held.release()
+	body := readBody(w, held, maxPicksBody)
 	if body == nil {
 		return
 	}
-	// Taking turns gives most visitors their picks sooner than doing all at once, and needs
-	// less memory. Nobody waits here for a slow connection.
-	answer, p := func() (*picksAnswer, *problem) {
-		a.working <- struct{}{}
-		defer func() { <-a.working }()
-		return a.findPicks(body)
-	}()
+	answer, p := a.takeTurn(r.Context(), body)
 	if p != nil {
 		p.write(w)
 		return
 	}
 	writeJSON(w, http.StatusOK, answer)
+}
+
+// takeTurn finds the picks when a processor is free. Taking turns gives most visitors their
+// picks sooner than doing all at once, and needs less memory.
+func (a *API) takeTurn(ctx context.Context, body []byte) (*picksAnswer, *problem) {
+	select {
+	case a.waiting <- struct{}{}:
+		defer func() { <-a.waiting }()
+	default:
+		p := busy(busyRetry)
+		return nil, &p
+	}
+	select {
+	case a.working <- struct{}{}:
+		defer func() { <-a.working }()
+	case <-ctx.Done():
+	}
+	if ctx.Err() != nil { // The website drops a request when a filter changes again.
+		p := left()
+		return nil, &p
+	}
+	return a.findPicks(body)
 }
 
 func (a *API) findPicks(body []byte) (*picksAnswer, *problem) {
@@ -106,6 +121,10 @@ func (a *API) findPicks(body []byte) (*picksAnswer, *problem) {
 // developer and quote nothing from the body.
 func readPicksRequest(body []byte) (recommend.Request, error) {
 	var none recommend.Request
+	// Checked before decoding, because an empty entry takes ten times as much memory as text.
+	if bytes.Count(body, []byte("{")) > maxObjects {
+		return none, errors.New("There are too many entries.")
+	}
 	var in picksRequest
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields() // A misspelled filter would otherwise do nothing.
@@ -134,11 +153,14 @@ func readPicksRequest(body []byte) (recommend.Request, error) {
 		}
 		ids[i] = e.ID
 	}
-	if repeats(ids) {
+	if !validIDs(ids) {
 		return none, errors.New("An anime is in entries twice.")
 	}
-	if repeats(in.NotInterested) {
-		return none, errors.New("An anime is in notInterested twice.")
+	if !validIDs(in.NotInterested) {
+		return none, errors.New("An anime is in notInterested twice or has no valid id.")
+	}
+	if len(in.Filters.Genres) > maxGenres || !validIDs(in.Filters.Genres) {
+		return none, errors.New("There are too many genres, or one is there twice or has no valid id.")
 	}
 	if !request.Filters.Valid() {
 		return none, errors.New("Unknown length or popularity.")
@@ -146,15 +168,22 @@ func readPicksRequest(body []byte) (recommend.Request, error) {
 	return request, nil
 }
 
-func repeats(ids []int) bool {
+// maxObjects is more than there are anime on MAL.
+const maxObjects = 50_000
+
+// maxGenres is more than MAL has. Each one makes the filter slower.
+const maxGenres = 200
+
+// validIDs says whether all are positive and none is there twice.
+func validIDs(ids []int) bool {
 	seen := make(map[int]bool, len(ids))
 	for _, id := range ids {
-		if seen[id] {
-			return true
+		if id <= 0 || seen[id] {
+			return false
 		}
 		seen[id] = true
 	}
-	return false
+	return true
 }
 
 func newSection(s recommend.Section, genres map[int]string) section {
@@ -205,16 +234,8 @@ func (a *API) genres(w http.ResponseWriter, _ *http.Request) {
 		busy(noCatalogueRetry).write(w)
 		return
 	}
-	used := map[int]bool{}
-	for _, anime := range snapshot.Anime {
-		if anime.Recommendable {
-			for _, id := range anime.Genres {
-				used[id] = true
-			}
-		}
-	}
 	genres := []genre{}
-	for id := range used {
+	for _, id := range a.recommender.Genres() {
 		genres = append(genres, genre{id, snapshot.Genres[id]})
 	}
 	slices.SortFunc(genres, func(a, b genre) int { return cmp.Compare(a.Name, b.Name) })

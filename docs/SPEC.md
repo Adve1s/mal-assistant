@@ -110,7 +110,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - `filters` has `genres` (IDs), `length` (`movie`, `short`, `long`), `popularity` (`well_known`, `lesser_known`, `hidden_gems`) and `hidePlanned`. All are optional, and so is `notInterested` (IDs).
 - `level` is the row of the short-list table: `popular`, `basic` or `personal`. `main` and `new` are `{matching, picks}`, where `matching` counts the picks without the limit of 20 or 10.
 - A pick is `{id, title, englishTitle, picture, type, episodes, year, planned}`. Main picks add the reason as `because` (one or two anime, with titles) and `more` (how many others), new picks as `sharedGenres` (names). Unknown and empty fields are left out. So is an English title that is the same as the title.
-- Repeated anime, unknown fields and unknown values are a `bad_request`. `/list` never returns an anime twice.
+- Repeated IDs, unknown fields and unknown values are a `bad_request`. `/list` never returns an anime twice.
 
 - Changing a filter or pressing "Not interested" only calls `/recommendations`, so it costs no MAL request.
 - Errors: `{"error": {"code", "message", "retryAfterSeconds"}}`. Codes: `user_not_found`, `list_private`, `list_empty`, `mal_unavailable`, `busy`, `rate_limited`, `bad_request`. `message` is for developers: clients show their own text for each code. `retryAfterSeconds` is only there when waiting helps.

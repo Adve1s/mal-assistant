@@ -20,7 +20,7 @@ type entry struct {
 const statusLeft = 499
 
 func (a *API) list(w http.ResponseWriter, r *http.Request) {
-	body := readBody(w, r, maxListBody)
+	body := readBody(w, r.Body, maxListBody)
 	if body == nil {
 		return
 	}
@@ -64,7 +64,11 @@ func listProblem(err error) problem {
 	if e, ok := errors.AsType[*mal.BusyError](err); ok {
 		return busy(e.RetryAfter)
 	}
-	p := busy(busyRetry) // Only the request's context is left.
+	return left() // Only the request's context can have ended.
+}
+
+func left() problem {
+	p := busy(busyRetry)
 	p.status = statusLeft
 	return p
 }

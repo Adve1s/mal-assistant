@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -51,8 +52,10 @@ func madeUp() *catalogue.Snapshot {
 	anime = append(anime,
 		&catalogue.Anime{ID: newID, Title: "Same", EnglishTitle: "Same", Type: "movie", Status: "finished_airing", StartDate: "2025",
 			Popularity: 20_000, ListUsers: 20_000, Score: 8, Genres: []int{2, 1}, RelationsKnown: true},
+		// Can't be picked, because nobody knows it.
+		&catalogue.Anime{ID: newID + 2, Type: "tv", Status: "finished_airing", StartDate: "2010", Genres: []int{3}, RelationsKnown: true},
 		&catalogue.Anime{ID: newID + 1, Type: "ova", Status: "finished_airing", Rating: "rx", Genres: []int{12}, RelationsKnown: true})
-	return catalogue.NewSnapshot(time.Now(), anime, map[int]string{1: "Drama", 2: "Action", 12: "Hentai"})
+	return catalogue.NewSnapshot(time.Now(), anime, map[int]string{1: "Drama", 2: "Action", 3: "Racing", 12: "Hentai"})
 }
 
 func newTestAPI(lists Lists, snapshot *catalogue.Snapshot) (*API, http.Handler) {
@@ -217,6 +220,10 @@ func TestRecommendationProblems(t *testing.T) {
 		{"negative score", `{"entries":[{"id":1,"status":"completed","score":-1}]}`, 400, "bad_request"},
 		{"same entry twice", `{"entries":[` + likedList(1) + "," + likedList(1) + `]}`, 400, "bad_request"},
 		{"same not interested twice", `{"entries":[` + likedList(1) + `],"notInterested":[1,2,1]}`, 400, "bad_request"},
+		{"not interested in no anime", `{"entries":[` + likedList(1) + `],"notInterested":[0]}`, 400, "bad_request"},
+		{"same genre twice", `{"entries":[` + likedList(1) + `],"filters":{"genres":[1,1]}}`, 400, "bad_request"},
+		{"too many genres", `{"entries":[` + likedList(1) + `],"filters":{"genres":[1` + manyGenres() + `]}}`, 400, "bad_request"},
+		{"too many entries", `{"entries":[{}` + strings.Repeat(",{}", maxObjects) + `]}`, 400, "bad_request"},
 		{"unknown length", `{"entries":[` + likedList(1) + `],"filters":{"length":"any"}}`, 400, "bad_request"},
 		{"unknown popularity", `{"entries":[` + likedList(1) + `],"filters":{"popularity":"any"}}`, 400, "bad_request"},
 		{"too large", strings.Repeat(" ", maxPicksBody+1), 413, "bad_request"},
@@ -228,20 +235,81 @@ func TestRecommendationProblems(t *testing.T) {
 	}
 	_, handler := newTestAPI(nil, madeUp())
 	assertProblem(t, post(handler, "/api/v1/recommendations", iotest.ErrReader(errors.New("cut off"))), 400, "bad_request", 0)
+	assertProblem(t, post(handler, "/api/v1/recommendations", iotest.ErrReader(os.ErrDeadlineExceeded)), 408, "busy", 5)
 }
 
-func TestTooManyOpenRequests(t *testing.T) {
+func manyGenres() string {
+	var ids strings.Builder
+	for id := range maxGenres {
+		fmt.Fprintf(&ids, ",%d", id+2)
+	}
+	return ids.String()
+}
+
+func TestTooManyWaitingRequests(t *testing.T) {
 	a, handler := newTestAPI(nil, madeUp())
-	for range maxOpen {
-		a.open <- struct{}{}
+	for range maxWaiting {
+		a.waiting <- struct{}{}
 	}
 	body := `{"entries":[` + likedList(1) + `]}`
 	assertProblem(t, post(handler, "/api/v1/recommendations", strings.NewReader(body)), 503, "busy", 5)
-	<-a.open
+	<-a.waiting
 	for range 2 { // The first one gives its place back.
 		if res := post(handler, "/api/v1/recommendations", strings.NewReader(body)); res.Code != 200 {
 			t.Errorf("status = %d after one has finished", res.Code)
 		}
+	}
+}
+
+func TestBodiesInMemory(t *testing.T) {
+	a, handler := newTestAPI(nil, madeUp())
+	body := `{"entries":[` + likedList(1) + `]}`
+	a.held.Store(maxHeldBodies - int64(len(body)) + 1)
+	assertProblem(t, post(handler, "/api/v1/recommendations", strings.NewReader(body)), 503, "busy", 5)
+	a.held.Add(-1)
+	for range 2 { // Both the refused and the answered request give their space back.
+		if res := post(handler, "/api/v1/recommendations", strings.NewReader(body)); res.Code != 200 {
+			t.Errorf("status = %d when the body fits", res.Code)
+		}
+	}
+}
+
+func TestVisitorLeavesWhileWaiting(t *testing.T) {
+	a, handler := newTestAPI(nil, madeUp())
+	for range cap(a.working) {
+		a.working <- struct{}{}
+	}
+	ctx, leave := context.WithCancel(t.Context())
+	leave()
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, httptest.NewRequestWithContext(ctx, "POST", "/api/v1/recommendations", strings.NewReader(`{}`)))
+	assertProblem(t, res, 499, "busy", 5)
+	if len(a.waiting) != 0 || len(a.working) != cap(a.working) {
+		t.Errorf("%d waiting and %d working after the visitor left", len(a.waiting), len(a.working))
+	}
+}
+
+// A real connection, because the server's own timeout is shorter than the one for uploads.
+func TestSlowUpload(t *testing.T) {
+	_, handler := newTestAPI(nil, madeUp())
+	server := httptest.NewUnstartedServer(handler)
+	server.Config.ReadTimeout = 100 * time.Millisecond
+	server.Start()
+	defer server.Close()
+	reader, writer := io.Pipe()
+	go func() {
+		io.WriteString(writer, `{"entries":[`)
+		time.Sleep(300 * time.Millisecond)
+		io.WriteString(writer, likedList(1)+`]}`)
+		writer.Close()
+	}()
+	res, err := http.Post(server.URL+"/api/v1/recommendations", "application/json", reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Errorf("status = %d", res.StatusCode)
 	}
 }
 

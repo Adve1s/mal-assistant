@@ -42,7 +42,7 @@ func (e ListEntry) Valid() bool {
 }
 
 // UserList returns a user's whole anime list, which can be empty. Every entry is valid and
-// no anime is on it twice. Its errors are ErrUserNotFound, ErrListPrivate, *UnavailableError, *BusyError or ctx's error.
+// no anime is on it twice. Entries that aren't valid are left out. Its errors are ErrUserNotFound, ErrListPrivate, *UnavailableError, *BusyError or ctx's error.
 func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, error) {
 	if !ValidUsername(username) {
 		return nil, ErrUserNotFound
@@ -85,11 +85,12 @@ func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, er
 			c.log.Warn("MAL sent a list in an unknown format") // err could quote the list.
 			return nil, &UnavailableError{RetryAfter: retryAfterFailure}
 		}
+		invalid := 0
 		for _, d := range answer.Data {
 			e := ListEntry{d.Node.ID, d.ListStatus.Status, d.ListStatus.Score}
 			if !e.Valid() {
-				c.log.Warn("MAL sent a list entry with unknown values")
-				return nil, &UnavailableError{RetryAfter: retryAfterFailure}
+				invalid++
+				continue
 			}
 			// MAL repeats an entry when the list changes between two pages. The later one is newer.
 			if i, repeated := indexOf[e.AnimeID]; repeated {
@@ -98,6 +99,12 @@ func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, er
 			}
 			indexOf[e.AnimeID] = len(entries)
 			entries = append(entries, e)
+		}
+		if invalid > 0 {
+			c.log.Warn("MAL sent list entries with unknown values", "entries", invalid)
+			if invalid == len(answer.Data) { // Then it's the format, and not one odd entry.
+				return nil, &UnavailableError{RetryAfter: retryAfterFailure}
+			}
 		}
 		if answer.Paging.Next == "" {
 			return entries, nil
