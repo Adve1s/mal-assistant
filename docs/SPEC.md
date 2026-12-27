@@ -82,6 +82,11 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 - Planned anime get an "On your plan-to-watch list" badge.
 - Each pick links to its MAL page.
 
+**Saved list**
+- A saved list under a day old (*start*) is shown without calling MAL, both when the visitor comes back and when they enter the same username again, in any letter case.
+- An older one is loaded again from MAL in both cases. "Reload" and another username always call MAL.
+- When loading the same list again fails, the saved one stays, with a message.
+
 ## Technical decisions
 
 ### Layout
