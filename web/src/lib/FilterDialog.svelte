@@ -36,7 +36,7 @@
 	];
 
 	let dialog: HTMLDialogElement;
-	let title: HTMLElement;
+	let closeButton: HTMLElement;
 	let options = $state<HTMLElement>();
 	let all = $state(false);
 	/** The less common genres that were on when the filters were opened. They must not move or go away. */
@@ -46,8 +46,9 @@
 	const chosen = $derived(new Set(filters.genres.map((genre) => genre.id)));
 	const genres = $derived.by(() => {
 		const known = visitor.genres ?? [];
-		if (all) return known;
-		return known.filter((genre) => common.includes(genre.name) || extra.includes(genre.id));
+		const first = known.filter((genre) => common.includes(genre.name) || extra.includes(genre.id));
+		// The others come after them, so that nothing moves.
+		return all ? [...first, ...known.filter((genre) => !first.includes(genre))] : first;
 	});
 
 	const failed = $derived(visitor.genresProblem && message(visitor.genresProblem, ''));
@@ -61,12 +62,11 @@
 	}
 
 	async function showAll() {
-		const shown = new Set(genres.map((genre) => genre.id));
+		const shown = genres.length;
 		all = true;
 		await tick();
 		// The button is gone, so go to the first genre that is new.
-		const first = genres.findIndex((genre) => !shown.has(genre.id));
-		options?.querySelectorAll('input')[first]?.focus();
+		options?.querySelectorAll('input')[shown]?.focus();
 	}
 
 	function toggle(genre: Genre) {
@@ -74,8 +74,8 @@
 		void visitor.filter({ genres: chosen.has(genre.id) ? rest : [...rest, genre] });
 	}
 
-	async function clear() {
-		await visitor.filter({
+	function clear() {
+		void visitor.filter({
 			length: undefined,
 			popularity: undefined,
 			hidePlanned: false,
@@ -84,9 +84,9 @@
 	}
 
 	/** Runs an action whose button goes away, without losing the place of keyboard users. */
-	function leaving(action: () => Promise<void>) {
-		title.focus();
-		void action();
+	function leaving(action: () => void) {
+		closeButton.focus();
+		action();
 	}
 </script>
 
@@ -119,7 +119,7 @@
 	<div class="content">
 		<div class="scroll">
 			<!-- svelte-ignore a11y_autofocus -->
-			<h2 id="filters-title" tabindex="-1" autofocus bind:this={title}>Filters</h2>
+			<h2 id="filters-title" tabindex="-1" autofocus>Filters</h2>
 			{@render choice('length', 'Length', lengths)}
 			{@render choice('popularity', 'Popularity', popularities)}
 			<label class="check">
@@ -130,6 +130,14 @@
 				/>
 				Hide anime you plan to watch
 			</label>
+			{#if hidden}
+				<div class="hidden-anime">
+					<p>You’ve hidden {hidden} anime from your picks.</p>
+					<button class="quiet" onclick={() => leaving(() => void visitor.unhide())}>
+						Stop hiding {hidden === 1 ? 'it' : 'them'}
+					</button>
+				</div>
+			{/if}
 			<fieldset>
 				<legend>Any of these genres</legend>
 				{#if visitor.genres}
@@ -145,27 +153,24 @@
 							</label>
 						{/each}
 					</div>
-					{#if !all}
+					{#if genres.length < visitor.genres.length}
 						<button class="quiet" onclick={showAll}>Show all {visitor.genres.length} genres</button>
 					{/if}
 				{:else if failed}
 					<p role="alert">Couldn’t load the genres. {failed.title}. {failed.text}</p>
-					<button class="quiet" onclick={() => leaving(() => visitor.loadGenres())}>
+					<button class="quiet" onclick={() => leaving(() => void visitor.loadGenres())}>
 						Try again
 					</button>
 				{/if}
 			</fieldset>
-			{#if hidden}
-				<div class="hidden-anime">
-					<p>You’ve hidden {hidden} anime from your picks.</p>
-					<button class="quiet" onclick={() => leaving(() => visitor.unhide())}>
-						Stop hiding {hidden === 1 ? 'it' : 'them'}
-					</button>
-				</div>
-			{/if}
 		</div>
 		<div class="done">
 			<p role="status">{status}</p>
+			{#if visitor.picksProblem}
+				<button class="secondary" onclick={() => leaving(() => visitor.retryPicks())}>
+					Try again
+				</button>
+			{/if}
 			<button
 				class="secondary"
 				disabled={!activeFilters(filters).length}
@@ -173,7 +178,7 @@
 			>
 				Clear filters
 			</button>
-			<button class="primary" onclick={() => dialog.close()}>Close</button>
+			<button class="primary" bind:this={closeButton} onclick={() => dialog.close()}>Close</button>
 		</div>
 	</div>
 </dialog>

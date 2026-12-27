@@ -30,6 +30,8 @@
 	let filterButton = $state<HTMLElement>();
 	/** The anime that was just hidden, for as long as it can be undone. */
 	let lastHidden = $state.raw<Pick>();
+	let place = 0; // Where it was.
+	let toast: { focus: () => void } | undefined;
 
 	const { saved, picks, loading } = $derived(visitor);
 	const popular = $derived(picks?.level === 'popular');
@@ -98,16 +100,18 @@
 		start();
 	}
 
-	async function hide(pick: Pick) {
-		const place = picks?.[tab].picks.indexOf(pick) ?? 0;
+	async function hide(pick: Pick, event: MouseEvent) {
+		place = picks?.[tab].picks.indexOf(pick) ?? 0;
 		lastHidden = pick;
 		const done = visitor.hide(pick.id);
 		await tick();
-		focusPick(place);
+		// Without a mouse or touch, the toast would be too far away.
+		if (event.detail === 0) toast?.focus();
+		else focusPick();
 		await done;
 		await tick();
 		// The new order can have moved the focused pick, which takes the focus away.
-		if (document.activeElement === document.body) focusPick(place);
+		if (document.activeElement === document.body) focusPick();
 	}
 
 	async function undo() {
@@ -117,11 +121,12 @@
 		lastHidden = undefined;
 		await visitor.unhide(id);
 		await tick();
+		if (document.activeElement !== title) return; // The visitor has moved on.
 		panel?.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus({ preventScroll: true });
 	}
 
 	/** The pick itself and not its link or button, so that a key that is held down does nothing. */
-	function focusPick(place: number) {
+	function focusPick() {
 		const items = panel?.querySelectorAll<HTMLElement>('[data-id]');
 		const item = items?.[Math.min(place, items.length - 1)];
 		(item ?? title).focus({ preventScroll: true });
@@ -167,7 +172,9 @@
 		{#if loading}
 			<p>This takes a few seconds, or up to 20 when it’s busy.</p>
 		{:else if saved}
-			{#if picks?.level === 'popular'}
+			{#if noMatches}
+				<p>Remove a filter to see picks again.</p>
+			{:else if picks?.level === 'popular'}
 				<p>
 					These are popular with everyone. Rate 5 anime you liked on MyAnimeList to get personal
 					picks.
@@ -188,7 +195,9 @@
 			<strong>{notice.title}</strong>
 			{notice.text}
 			{#if visitor.picksProblem}
-				<br /><button class="quiet" onclick={() => load(() => visitor.retry())}>Try again</button>
+				<br /><button class="quiet" onclick={() => load(() => visitor.retryPicks())}>
+					Try again
+				</button>
 			{/if}
 		</div>
 	{/if}
@@ -218,7 +227,7 @@
 				bind:this={filterButton}
 				onclick={() => dialog?.open()}
 			>
-				Filters
+				Filters{active.length ? ` (${active.length})` : ''}
 			</button>
 		</div>
 		<div
@@ -267,6 +276,8 @@
 		{/if}
 	{/if}
 	<Toast
+		bind:this={toast}
+		onleave={focusPick}
 		text={undoable && `${name(undoable)} is hidden, and anime like it will rank lower.`}
 		action="Undo"
 		onaction={undo}
@@ -344,6 +355,18 @@
 			system-ui,
 			sans-serif;
 	}
+	/* Or the bar would need two lines on the smallest phones. */
+	@media (max-width: 359px) {
+		.tabs {
+			gap: 12px;
+		}
+		.bar .secondary {
+			padding-inline: 8px;
+		}
+		[role='tab'] {
+			font-size: 16px;
+		}
+	}
 	[role='tab']:hover {
 		color: var(--paper);
 	}
@@ -356,8 +379,9 @@
 		gap: 20px;
 		padding-top: 20px;
 	}
+	/* Takes no space, but unlike with display: none, screen readers still follow it. */
 	.note:empty {
-		display: none;
+		position: absolute;
 	}
 	/* Only when it takes long enough to notice. */
 	.updating :global(.picks) {

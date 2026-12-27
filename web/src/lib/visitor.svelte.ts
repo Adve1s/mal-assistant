@@ -166,7 +166,12 @@ class Visitor {
 		await this.#findPicks(request);
 	}
 
-	/** Forgets what went wrong, so that show tries it again. */
+	/** Forgets why there are no new picks, so that show asks for them again. It never asks MAL. */
+	retryPicks() {
+		this.picksProblem = undefined;
+	}
+
+	/** Forgets everything that went wrong, so that show tries it again. */
 	retry() {
 		this.picksProblem = undefined;
 		this.reloadProblem = undefined;
@@ -200,7 +205,7 @@ class Visitor {
 		this.now = Date.now();
 		// Another username starts without filters and hidden anime, because it can be another person's.
 		const { notInterested, filters } =
-			username === this.saved?.username
+			username.toLowerCase() === this.saved?.username.toLowerCase()
 				? this.saved
 				: { notInterested: [], filters: { genres: [] } };
 		this.#use({ username, entries, notInterested, filters, loadedAt: this.now });

@@ -3,7 +3,8 @@
 	import type { Pick } from './api';
 	import { facts, name, reason } from './messages';
 
-	let { picks, onhide }: { picks?: Pick[]; onhide?: (pick: Pick) => void } = $props();
+	let { picks, onhide }: { picks?: Pick[]; onhide?: (pick: Pick, event: MouseEvent) => void } =
+		$props();
 
 	/** MAL has each cover in two sizes. The API gives the large one, whose name ends with an l. */
 	function sizes(picture: string): string | undefined {
@@ -48,7 +49,7 @@
 						class="quiet dismiss"
 						aria-label="Hide {name(pick)} and show fewer like it"
 						title="Hide this and show fewer like it"
-						onclick={() => onhide?.(pick)}
+						onclick={(event) => onhide?.(pick, event)}
 					>
 						Hide
 					</button>

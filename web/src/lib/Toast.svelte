@@ -4,8 +4,30 @@
 		text,
 		action,
 		onaction,
-		onclose
-	}: { text?: string; action: string; onaction: () => void; onclose: () => void } = $props();
+		onclose,
+		onleave
+	}: {
+		text?: string;
+		action: string;
+		onaction: () => void;
+		onclose: () => void;
+		onleave: () => void; // Called instead of moving on with Tab, because the toast is far from what it is about.
+	} = $props();
+
+	let button = $state<HTMLElement>();
+
+	export function focus() {
+		button?.focus();
+	}
+
+	function onkeydown(event: KeyboardEvent) {
+		if (event.key === 'Tab') {
+			event.preventDefault();
+			onleave();
+		}
+		// The key that opened the toast can still be held down.
+		if (event.repeat) event.preventDefault();
+	}
 
 	const showFor = 10_000;
 
@@ -26,7 +48,7 @@
 		{#key text}
 			<div class="toast" {@attach closeLater}>
 				<span>{text}</span>
-				<button class="quiet" onclick={onaction}>{action}</button>
+				<button class="quiet" bind:this={button} onclick={onaction} {onkeydown}>{action}</button>
 			</div>
 		{/key}
 	{/if}

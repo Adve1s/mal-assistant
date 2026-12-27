@@ -363,3 +363,17 @@ test('loads the genres once, and again after a failure', async () => {
 	expect(visitor.genresProblem).toBeUndefined();
 	expect(api.fetchGenres).toHaveBeenCalledTimes(2);
 });
+
+test('does not ask MAL when only the picks are tried again', async () => {
+	comeBack(day);
+	const done = visitor.show();
+	answer({ problem: { code: 'mal_unavailable' } });
+	await done;
+	vi.mocked(api.fetchPicks).mockResolvedValueOnce({ problem: { code: 'busy' } });
+	await visitor.filter(movies);
+	visitor.retryPicks();
+	await visitor.show();
+	expect(visitor.picksProblem).toBeUndefined();
+	expect(api.fetchPicks).toHaveBeenCalledTimes(3);
+	expect(api.fetchList).toHaveBeenCalledOnce();
+});
