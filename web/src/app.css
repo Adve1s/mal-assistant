@@ -30,6 +30,9 @@
 * {
 	box-sizing: border-box;
 }
+html {
+	scroll-padding-top: 77px; /* The tabs on the picks page stay on top. */
+}
 body {
 	display: flex;
 	flex-direction: column;

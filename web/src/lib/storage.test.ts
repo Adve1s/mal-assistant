@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { keepFor, read, remove, write } from './storage';
+import { isOld, keepFor, read, remove, write } from './storage';
 
 const now = 1_800_000_000_000;
 const saved = {
@@ -66,4 +66,10 @@ test('works without storage', () => {
 	write(saved);
 	expect(read(now)).toBeUndefined();
 	remove();
+});
+
+test('a list is old after a day', () => {
+	const day = 24 * 60 * 60 * 1000;
+	expect(isOld(saved, now + day - 1)).toBe(false);
+	expect(isOld(saved, now + day)).toBe(true);
 });

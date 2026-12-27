@@ -1,0 +1,145 @@
+<!-- Picks as a grid of posters, or empty posters while there are none yet. -->
+<script lang="ts">
+	import type { Pick } from './api';
+	import { facts, name, reason } from './messages';
+
+	let { picks }: { picks?: Pick[] } = $props();
+
+	/** MAL has each cover in two sizes. The API gives the large one, whose name ends with an l. */
+	function sizes(picture: string): string | undefined {
+		const small = picture.replace(/l(\.\w+)$/, '$1');
+		return small === picture ? undefined : `${small} 225w, ${picture} 425w`;
+	}
+</script>
+
+{#if picks}
+	<ol class="picks">
+		{#each picks as pick (pick.id)}
+			<li class="pick">
+				<!-- The title is the same link, so keyboards and screen readers skip this one. -->
+				<a
+					class="poster"
+					href="https://myanimelist.net/anime/{pick.id}"
+					tabindex="-1"
+					aria-hidden="true"
+				>
+					{#if pick.picture}
+						<img
+							alt=""
+							loading="lazy"
+							sizes="(min-width: 640px) 230px, 40vw"
+							srcset={sizes(pick.picture)}
+							src={pick.picture}
+						/>
+					{/if}
+				</a>
+				<div class="text">
+					<h2><a href="https://myanimelist.net/anime/{pick.id}">{name(pick)}</a></h2>
+					{#if pick.englishTitle}<p class="muted">{pick.title}</p>{/if}
+					<p class="muted">{facts(pick)}</p>
+					{#if pick.planned}<p class="planned">Plan to watch</p>{/if}
+					{#if pick.because || pick.sharedGenres}
+						<p class="reason">
+							{#each reason(pick) as part, i (i)}{#if i % 2}<b>{part}</b>{:else}{part}{/if}{/each}
+						</p>
+					{/if}
+				</div>
+			</li>
+		{/each}
+	</ol>
+{:else}
+	<ol class="picks waiting" aria-hidden="true">
+		{#each { length: 10 }, n (n)}
+			<li class="pick"><div class="poster" style:--n={n}></div></li>
+		{/each}
+	</ol>
+{/if}
+
+<style>
+	/* A pick is a row on phones and a poster with text below on wider screens. */
+	.picks {
+		display: grid;
+		gap: 24px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.pick {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		gap: 16px;
+	}
+	.poster {
+		display: block;
+		aspect-ratio: 2 / 3;
+		align-self: start;
+		border-radius: 4px;
+		overflow: hidden;
+		background: var(--raised);
+	}
+	img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	h2 {
+		font:
+			700 18px/1.3 'Zen Kaku Gothic New',
+			system-ui,
+			sans-serif;
+		text-wrap: wrap;
+		overflow-wrap: anywhere;
+	}
+	h2 a {
+		text-decoration: none;
+	}
+	h2 a:hover {
+		text-decoration: underline;
+	}
+	.muted,
+	.planned {
+		font-size: 14px;
+	}
+	.planned {
+		margin-top: 6px;
+		color: var(--next);
+		font-weight: 700;
+	}
+	.reason {
+		margin-top: 10px;
+		font-size: 15px;
+	}
+	@media (min-width: 640px) {
+		.picks {
+			grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+			gap: 40px 24px;
+		}
+		.pick {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto 1fr;
+			gap: 12px;
+		}
+	}
+
+	/* The empty posters take turns lighting up. */
+	.waiting .poster {
+		animation: wait 2.4s infinite;
+		animation-delay: calc(var(--n) * 0.16s);
+	}
+	@keyframes wait {
+		0%,
+		45%,
+		100% {
+			background: var(--raised);
+		}
+		15% {
+			background: #5b4a57;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.waiting .poster {
+			animation: none;
+		}
+	}
+</style>
