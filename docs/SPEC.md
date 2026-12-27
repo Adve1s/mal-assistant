@@ -136,7 +136,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - The browser keeps the username, list, filters and "Not interested" choices for 30 days after the last refresh. "Clear saved list" deletes them at once.
 - Next to the button: "By continuing you agree to the privacy policy", with a link. What is kept, where and for how long is explained in the policy, not on the home page. Nothing is fetched before the button is pressed.
 - Cover images load from MAL's CDN, so MAL sees visitors' IP addresses. The privacy policy must say so.
-- The policy is `web/src/routes/privacy/+page.svelte`. Change it, and its date, together with anything here that it describes. It must protect visitors at least as well as MAL's own policy. The footer has the contact address, also for abuse.
+- The policy is `web/src/routes/privacy/+page.svelte`. Change it, and its date, together with anything here that it describes. It must protect visitors at least as well as MAL's own policy. It has the contact address, also for abuse, and the footer links to it. When data is used in a new way, raise the `version` in `storage.ts` too, so that everyone sees the consent text again: the policy promises to ask first.
 
 ### MAL requests
 
@@ -234,7 +234,7 @@ Hosting and the MAL jobs come early: the relations take days to fetch, and MAL's
 12. **Website: getting a list.** SvelteKit setup, home, consent, loading, every message, browser storage, "Clear saved list". *Done when* every error can be shown using the fake MAL server, and the built container serves a file from `_app`.
 13. **Website: results.** Picks, reasons, badges, New section, short-list notes, a button to refresh the list from MAL. *Done when* it matches the approved design on a phone and a desktop.
 14. **Website: filters and "Not interested".** *Done when* both work without another MAL request and survive a reload.
-15. **Launch.** Privacy policy, abuse contact, MAL credit, load test, uptime monitors for both health endpoints. *Done when* every check above passes. Then remove the password, and the owner updates the app's info in the MAL API settings.
+15. **Launch.** Privacy policy, abuse contact, MAL credit, load test, uptime monitors for both health endpoints. *Done when* every check above passes. The deploy removes the password, so run the checks on the Linode before it. Then the owner updates the app's info in the MAL API settings.
 
 PR 11 can be done at any time before 12, and PR 6 at any time between 3 and 7.
 

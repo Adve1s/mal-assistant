@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { contact } from '#lib/contact.ts';
+	const contact = 'tsugimi@adveis.dev';
 </script>
 
 <svelte:head>
@@ -15,8 +15,11 @@
 		cookies. Your list is saved in your browser, not on the server.
 	</p>
 	<p>
-		Tsugimi is a personal project by Adveis, who is responsible for your data. Write to
-		<a href="mailto:{contact}">{contact}</a> about anything on this page.
+		Tsugimi is a personal project by Adveis, who is responsible for your data. Write to <a
+			href="mailto:{contact}"
+		>
+			{contact}
+		</a> about anything on this page.
 	</p>
 
 	<h2>What happens with your list</h2>
@@ -25,6 +28,10 @@
 		asks MyAnimeList for your public anime list and passes it on to your browser. To find picks,
 		your browser sends the list back to the server, with your filters and the anime you hid. Your
 		username isn’t sent again for this.
+	</p>
+	<p>
+		The list is loaded from MyAnimeList again when you press “Reload”, and when you open Tsugimi and
+		your saved list is over a day old.
 	</p>
 	<p>
 		The server has all of this in memory only while it answers. It doesn’t save it, write it to a
@@ -48,8 +55,8 @@
 		<li>
 			A log of requests with the time, the type of request, the result and how long it took. When
 			something fails, it can also have the page’s address and details that your browser sends, such
-			as its name and version. It never has your username, list or IP address. Old entries are
-			deleted as new ones come in.
+			as its name and version. It never has your username, list or IP address. The log has a fixed
+			size, so its oldest entries are deleted as new ones come in.
 		</li>
 	</ul>
 
@@ -89,10 +96,10 @@
 		younger.
 	</p>
 
-	<h2 id="abuse">Report abuse or a problem</h2>
+	<h2 id="abuse">Contact and abuse</h2>
 	<p>
 		If someone misuses Tsugimi, or you find a security problem or something that shouldn’t be here,
-		write to <a href="mailto:{contact}">{contact}</a>.
+		write to <a href="mailto:{contact}">{contact}</a>. You can also write there about anything else.
 	</p>
 
 	<h2>Changes</h2>

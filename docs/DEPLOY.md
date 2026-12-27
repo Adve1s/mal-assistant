@@ -67,7 +67,7 @@ sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<tag>/' .env
 docker compose up -d --wait
 curl -fsS https://tsugimi.adveis.dev/health
 ```
-Success: `ok`. This doesn't bring back an earlier `compose.yaml` or site file. For those, run `git switch --detach <tag>` on your computer and deploy from there.
+Success: `ok`. This doesn't bring back an earlier `compose.yaml` or site file. For those, run `git switch --detach <tag>` on your computer and deploy from there. Always do that for `677f021` and older: they have no privacy policy, and their site file puts the site behind a password.
 
 ## When something is wrong
 

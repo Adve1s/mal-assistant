@@ -2,7 +2,6 @@
 	import '../app.css';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { contact } from '#lib/contact.ts';
 	import favicon from '#lib/favicon.svg';
 	import textFont from '#lib/fonts/zen-kaku-gothic-new-400.woff2';
 	import titleFont from '#lib/fonts/dela-gothic-one.woff2';
@@ -59,6 +58,6 @@
 			<button class="quiet" onclick={() => visitor.forget()}>Clear saved list</button>
 		{/if}
 		<a href={resolve('/privacy')}>Privacy policy</a>
-		<a href="mailto:{contact}">Contact or report abuse</a>
+		<a href={resolve('/privacy#abuse')}>Contact or report abuse</a>
 	</div>
 </footer>
