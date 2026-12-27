@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { fetchList, fetchPicks, validUsername } from './api';
+import { fetchGenres, fetchList, fetchPicks, validUsername } from './api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -48,10 +48,22 @@ test('returns the picks for a list', async () => {
 	};
 	const entries = [{ id: 1, status: 'completed', score: 9 }];
 	const fetch = answer(200, JSON.stringify(picks));
-	expect(await fetchPicks(entries, signal)).toEqual({ picks });
+	const filters = { length: 'movie' as const, genres: [{ id: 4, name: 'Comedy' }] };
+	expect(await fetchPicks({ entries, notInterested: [5], filters }, signal)).toEqual({ picks });
 	const [url, options] = fetch.mock.calls[0];
 	expect(url).toBe('/api/v1/recommendations');
-	expect(options?.body).toBe(JSON.stringify({ entries }));
+	expect(options?.body).toBe(
+		JSON.stringify({ entries, notInterested: [5], filters: { length: 'movie', genres: [4] } })
+	);
+});
+
+test('returns the genres', async () => {
+	const genres = [{ id: 1, name: 'Action' }];
+	const fetch = answer(200, JSON.stringify({ genres }));
+	expect(await fetchGenres()).toEqual({ genres });
+	expect(fetch.mock.calls[0][0]).toBe('/api/v1/genres');
+	answer(200, '{}');
+	expect(await fetchGenres()).toEqual({ problem: { code: 'unknown' } });
 });
 
 test.each([
@@ -60,7 +72,9 @@ test.each([
 	['a busy server', 503, 'busy', 'busy']
 ])('reports %s when finding picks', async (_, status, body, code) => {
 	answer(status, body === '{}' ? body : JSON.stringify({ error: { code: body } }));
-	expect(await fetchPicks([], signal)).toEqual({ problem: { code } });
+	expect(
+		await fetchPicks({ entries: [], notInterested: [], filters: { genres: [] } }, signal)
+	).toEqual({ problem: { code } });
 });
 
 test('reports no connection as offline', async () => {

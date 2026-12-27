@@ -1,4 +1,4 @@
-import type { Pick, Problem, Titles } from './api';
+import type { Filters, Pick, Problem, Titles } from './api';
 
 export interface Message {
 	title: string;
@@ -49,6 +49,15 @@ export function message(problem: Problem, username: string): Message {
 		case 'unknown':
 			return { title: 'Something went wrong', text: `This is a problem with Tsugimi. ${again}` };
 	}
+}
+
+/** What to tell someone who still sees the picks from before a change of the filters or a hidden anime. */
+export function updateMessage(problem: Problem): Message {
+	const { title, text } = message(problem, '');
+	return {
+		title: 'Couldn’t update your picks',
+		text: `They don’t have your last change yet. ${title}. ${text}`
+	};
 }
 
 /** What to tell someone whose picks still use the saved list, because loading it again failed. */
@@ -135,4 +144,47 @@ export function reason(pick: Pick): string[] {
 		return ['Shares ', ...(second ? [first, ' and ', second] : [first]), ' with anime you liked'];
 	}
 	return [];
+}
+
+export const lengths = {
+	movie: 'Movie',
+	short: 'Up to 14 episodes',
+	long: '15 or more episodes'
+} satisfies Record<NonNullable<Filters['length']>, string>;
+
+export const popularities = {
+	well_known: 'Well-known',
+	lesser_known: 'Lesser-known',
+	hidden_gems: 'Hidden gems'
+} satisfies Record<NonNullable<Filters['popularity']>, string>;
+
+export interface ActiveFilter {
+	label: string;
+	without: Partial<Filters>; // The change that removes it.
+}
+
+/** The filters that are on, each with how to remove it. */
+export function activeFilters({
+	length,
+	popularity,
+	hidePlanned,
+	genres
+}: Filters): ActiveFilter[] {
+	return [
+		...(length ? [{ label: lengths[length], without: { length: undefined } }] : []),
+		...(popularity
+			? [{ label: popularities[popularity], without: { popularity: undefined } }]
+			: []),
+		...(hidePlanned ? [{ label: 'Planned hidden', without: { hidePlanned: false } }] : []),
+		...genres.map((genre) => ({
+			label: genre.name,
+			without: { genres: genres.filter((other) => other !== genre) }
+		}))
+	];
+}
+
+/** What to say above a tab's picks when filters leave fewer than fit there. */
+export function narrow(count: number): string {
+	if (!count) return 'Nothing in this tab fits your filters. Try removing one.';
+	return `Only ${count} ${count === 1 ? 'pick fits' : 'picks fit'} your filters. Remove one to see more.`;
 }
