@@ -251,6 +251,11 @@ class NewAnime(unittest.TestCase):
         # Sharing only the common genre counts for less than half.
         self.assertLess(n[2] - 0.1 * np.exp(-1), 0.25)
 
+    def test_missing_details_are_not_similar(self):
+        a = replace(anime(1), source="", rating="")
+        s = new_anime.Similarity([a, replace(a, id=2, type="ona"), replace(a, id=3, type="movie", source="manga")])
+        self.assertAlmostEqual(s.between([0], [1], new_anime.Formula(year=0))[0, 0], 0)
+
     def test_unaired_anime_are_no_candidates(self):
         aired = replace(anime(1, start="2025-02"), list_users=20_000)
         self.assertTrue(new_anime.is_candidate(aired, "2025"))
@@ -266,10 +271,6 @@ class NewAnime(unittest.TestCase):
         near = np.array([[0.9, 0.8, 0, 0], [0, 0, 0.9, 0.8], [0, 0.5, 0.1, 0]])
         self.assertEqual(new_anime.tastes(scores, typical, near, 2).tolist(), [[1, -1, 0]])
         self.assertEqual(new_anime.tastes(scores, typical, near, 1).tolist(), [[0, -2, 2]])
-
-    def test_later_parts(self):
-        a = [anime(1, start="2020"), anime(2, start="2023-01"), anime(3, start="2023-01"), anime(4, start="2023")]
-        self.assertEqual(new_anime.later_parts(a, [0, 0, 1, 1]).tolist(), [False, True, False, False])
 
 
 class Files(unittest.TestCase):

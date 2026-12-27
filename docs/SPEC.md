@@ -46,7 +46,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 | 20+ | Personal picks. |
 
 - With only 5 ratings, liked or not, the models find 50% of what they can and a popularity list 40%. With 10 it is 54% against 39%, with 20 55% against 36%. Measured as in the Models section, but with the rest of each list hidden, so don't compare with the numbers there.
-- The popular list and the New section without liked anime both use the New formula without its taste part. The popular list ranks the candidates in the models, and only those above their average are picks.
+- With 0-4 entries the popular list and the New section both use the New formula without its taste part, and the New section gives no reasons either. The popular list ranks the candidates in the models, and only those above their average are picks.
 - A list with no entries at all gets the `list_empty` message instead.
 
 **New section**
@@ -55,15 +55,15 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 - Taste says how much more the visitor would like the anime than a typical visitor would. Both get the models' scores for all candidates in the models that have a MAL score, standardised. Taste is the average difference over the 50 of those that are most similar to the new anime. The typical visitor has completed the 30 most popular anime that the models know. Without a typical visitor the New sections of two visitors share more picks.
 - Similarity between two anime is the cosine over genres (weight 0.5, rare genres count more), studios (0.2), source, type and age rating (0.15), and start year (0.1, fading over about 10 years).
 - The reason names up to two genres shared with liked anime. It must not claim that similar users liked it.
-- The taste weight trades accuracy for variety. Measured on anime from 2023 and 2024 treated as new (1,255 users, 10 picks, about ± 1 point) and on the real candidates:
+- The taste weight trades accuracy for variety. Measured on anime from 2023 and 2024 treated as new (1,262 users, 10 picks, about ± 1 point) and on the real candidates:
 
 | Taste weight | Hits, all | Hits outside the 500 most popular | Picks shared with the unpersonalised top 10 | Picks shared by two users |
 |---|---|---|---|---|
-| 0 | 54% | 30% | 10 | 10 |
-| 0.25 | 55% | 39% | about 9 | about 9 |
-| 0.5 | 55% | 40% | about 8 | about 7 |
-| 0.75 | 53% | 39% | about 6 | about 5 |
-| 1 | 48% | 36% | about 5 | about 3 |
+| 0 | 53% | 29% | 10 | 10 |
+| 0.25 | 54% | 37% | about 9 | about 9 |
+| 0.5 | 54% | 39% | about 8 | about 7 |
+| 0.75 | 52% | 37% | about 6 | about 5 |
+| 1 | 47% | 34% | about 5 | about 3 |
 
 **Filters**
 - Genre: any of the selected ones.

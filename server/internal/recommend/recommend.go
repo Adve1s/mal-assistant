@@ -43,7 +43,7 @@ type Result struct {
 	New   Section // Recent anime that the models don't cover.
 }
 
-// Level says how personal Result.Main is. It depends on how many liked anime the models know.
+// Level says how personal the picks are. It depends on how many liked anime the models know.
 type Level string
 
 const (
@@ -67,7 +67,7 @@ type Pick struct {
 	Because []*catalogue.Anime
 	More    int
 	// Shared has up to two genres that liked anime have too. Only new picks have them, and
-	// only when something is liked.
+	// only when enough is liked for personal picks.
 	Shared []int
 }
 
@@ -167,15 +167,17 @@ func findPopular(p *prepared, list list, request Request) Section {
 // findNew picks from recent anime that the models don't cover.
 func findNew(p *prepared, list list, request Request, scored *scoring.Result) Section {
 	scores := slices.Clone(p.new.base)
-	if len(scored.Liked) > 0 {
+	var genres map[int]int // How many liked anime have each.
+	if len(scored.Liked) >= enoughForPicks {
 		addScaled(scores, standardise(p.taste(scored.Scores)), tasteWeight)
+		genres = p.countGenres(scored.Liked)
 	}
 	p.lowerSimilar(scores, p.new, request.NotInterested)
 	candidates := list.best(p.new.anime, scores, request.Filters)
 	section := Section{Matching: len(candidates)}
 	for _, i := range candidates[:min(maxNew, len(candidates))] {
 		a := p.new.anime[i]
-		section.Picks = append(section.Picks, Pick{Anime: a, Planned: list.planned[a.ID], Shared: p.sharedGenres(a, scored.Liked)})
+		section.Picks = append(section.Picks, Pick{Anime: a, Planned: list.planned[a.ID], Shared: p.sharedGenres(a, genres)})
 	}
 	return section
 }

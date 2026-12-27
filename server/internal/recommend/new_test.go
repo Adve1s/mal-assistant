@@ -35,7 +35,7 @@ func TestLevels(t *testing.T) {
 			}
 		}
 		for _, p := range got.New.Picks {
-			if (len(p.Shared) > 0) != (test.liked > 0) || len(p.Because) > 0 {
+			if (len(p.Shared) > 0) != (test.want != Popular) || len(p.Because) > 0 {
 				t.Errorf("%d liked: new pick %d has genres %v and reasons %v", test.liked, p.Anime.ID, p.Shared, p.Because)
 			}
 		}
@@ -134,10 +134,6 @@ func TestPlannedBadgeOnNew(t *testing.T) {
 func TestNewFollowsTaste(t *testing.T) {
 	const special = 2
 	alike := []int{firstNewID + allNew - 1, firstNewID + allNew - 2}
-	typical := map[int]bool{}
-	for _, id := range model.Candidates[:typicalSeen] {
-		typical[id] = true
-	}
 	// The visitor's favourites according to the models get the special genre.
 	scores, usual := standardise(model.Score(liked).Scores), standardise(model.Score(completed(model.Candidates[:typicalSeen])).Scores)
 	above := make([]float64, len(scores))
@@ -237,7 +233,7 @@ func TestSharedGenres(t *testing.T) {
 		{"nothing shared", []int{4}, []int{1}, nil},
 		{"nothing liked", []int{1}, nil, nil},
 	} {
-		if got := p.sharedGenres(&catalogue.Anime{Genres: test.genres}, test.liked); !slices.Equal(got, test.want) {
+		if got := p.sharedGenres(&catalogue.Anime{Genres: test.genres}, p.countGenres(test.liked)); !slices.Equal(got, test.want) {
 			t.Errorf("%s: got %v, want %v", test.name, got, test.want)
 		}
 	}
@@ -250,6 +246,15 @@ func TestHighest(t *testing.T) {
 			if got := highest(values, n); !slices.Equal(got, want) {
 				t.Errorf("%d: got %v, want %v", n, got, want)
 			}
+		}
+	}
+}
+
+func TestNothingMatches(t *testing.T) {
+	for _, entries := range [][]mal.ListEntry{nil, liked} {
+		got := recommender.Recommend(withNew(nil), Request{Entries: entries, Filters: Filters{Genres: []int{99}}})
+		if len(got.Main.Picks)+got.Main.Matching+len(got.New.Picks)+got.New.Matching > 0 {
+			t.Errorf("%d entries: got %d and %d picks", len(entries), got.Main.Matching, got.New.Matching)
 		}
 	}
 }

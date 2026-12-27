@@ -131,9 +131,8 @@ func (p *prepared) lowerSimilar(scores []float64, g group, notInterested []int) 
 	}
 }
 
-// sharedGenres returns up to two genres of a that the liked anime have too: the ones that make
-// them most similar.
-func (p *prepared) sharedGenres(a *catalogue.Anime, liked []int) []int {
+// countGenres returns how many of the liked anime have each genre.
+func (p *prepared) countGenres(liked []int) map[int]int {
 	count := map[int]int{}
 	for _, id := range liked {
 		if b := p.snapshot.ByID[id]; b != nil {
@@ -142,6 +141,12 @@ func (p *prepared) sharedGenres(a *catalogue.Anime, liked []int) []int {
 			}
 		}
 	}
+	return count
+}
+
+// sharedGenres returns up to two genres of a that the liked anime have too: the ones that make
+// them most similar.
+func (p *prepared) sharedGenres(a *catalogue.Anime, count map[int]int) []int {
 	shared := slices.DeleteFunc(slices.Clone(a.Genres), func(g int) bool { return count[g] == 0 })
 	adds := func(g int) float64 {
 		weight := p.rarity.weight(feature{kind: "genre", id: g})
@@ -202,6 +207,8 @@ func parts(a *catalogue.Anime) []part {
 		studios = append(studios, feature{kind: "studio", id: id})
 	}
 	kind := []feature{{kind: "source", name: a.Source}, {kind: "type", name: a.Type}, {kind: "rating", name: a.Rating}}
+	// Two anime aren't similar because MAL has no details of either.
+	kind = slices.DeleteFunc(kind, func(f feature) bool { return f.name == "" })
 	return []part{{genresWeight, genres}, {studiosWeight, studios}, {kindWeight, kind}}
 }
 
