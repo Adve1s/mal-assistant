@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Adve1s/mal-assistant/server/internal/mal"
+)
 
 func TestLoadConfig(t *testing.T) {
 	const id = "test-client-id"
@@ -11,9 +15,9 @@ func TestLoadConfig(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "defaults", env: map[string]string{"MAL_CLIENT_ID": id},
-			want: config{":8080", id, "catalogue.db"}},
-		{name: "all set", env: map[string]string{"MAL_CLIENT_ID": id, "LISTEN_ADDR": "127.0.0.1:9000", "DATABASE_PATH": "/data/a.db"},
-			want: config{"127.0.0.1:9000", id, "/data/a.db"}},
+			want: config{":8080", id, mal.BaseURL, "catalogue.db"}},
+		{name: "all set", env: map[string]string{"MAL_CLIENT_ID": id, "LISTEN_ADDR": "127.0.0.1:9000", "MAL_BASE_URL": "http://localhost:8081", "DATABASE_PATH": "/data/a.db"},
+			want: config{"127.0.0.1:9000", id, "http://localhost:8081", "/data/a.db"}},
 		{name: "port without colon", env: map[string]string{"MAL_CLIENT_ID": id, "LISTEN_ADDR": "9000"}, wantErr: true},
 		{name: "no Client ID", wantErr: true},
 	}

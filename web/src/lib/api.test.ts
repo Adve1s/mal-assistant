@@ -1,0 +1,72 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { fetchList, validUsername } from './api';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const signal = new AbortController().signal;
+
+function answer(status: number, body: string) {
+	const fetch = vi.fn<typeof globalThis.fetch>(() =>
+		Promise.resolve(new Response(body, { status }))
+	);
+	vi.stubGlobal('fetch', fetch);
+	return fetch;
+}
+
+test('returns the entries and sends the username only in the body', async () => {
+	const entries = [{ id: 1, status: 'completed', score: 9 }];
+	const fetch = answer(200, JSON.stringify({ entries }));
+	expect(await fetchList('mossy_kettle', signal)).toEqual({ entries });
+	const [url, options] = fetch.mock.calls[0];
+	expect(url).toBe('/api/v1/list');
+	expect(options?.body).toBe('{"username":"mossy_kettle"}');
+});
+
+test('returns the problem from the server', async () => {
+	const error = { code: 'busy', message: 'The server is busy.', retryAfterSeconds: 20 };
+	answer(503, JSON.stringify({ error }));
+	expect(await fetchList('a', signal)).toEqual({ problem: error });
+});
+
+test.each([
+	['a page from the proxy', 502, '<html>Bad gateway</html>'],
+	['nothing', 502, ''],
+	['a code from a newer server', 400, '{"error":{"code":"new"}}'],
+	['JSON that is not an object', 200, 'null'],
+	['JSON without entries', 200, '{}']
+])('reports %s as unknown', async (_, status, body) => {
+	answer(status, body);
+	expect(await fetchList('a', signal)).toEqual({ problem: { code: 'unknown' } });
+});
+
+test('reports no connection as offline', async () => {
+	vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+	expect(await fetchList('a', signal)).toEqual({ problem: { code: 'offline' } });
+});
+
+test('stops when the visitor leaves and when there is no answer for very long', async () => {
+	vi.useFakeTimers();
+	vi.stubGlobal('fetch', (_: string, options: RequestInit) => {
+		return new Promise((_, reject) => {
+			options.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+		});
+	});
+	const visitor = new AbortController();
+	const left = fetchList('a', visitor.signal);
+	visitor.abort();
+	expect(await left).toEqual({ problem: { code: 'offline' } });
+
+	const silent = fetchList('a', signal);
+	await vi.advanceTimersByTimeAsync(120_000);
+	expect(await silent).toEqual({ problem: { code: 'unknown' } });
+	vi.useRealTimers();
+});
+
+test('knows which usernames are valid', () => {
+	for (const name of ['a', 'mossy_kettle', 'A-1', 'a'.repeat(50)]) {
+		expect(validUsername(name), name).toBe(true);
+	}
+	for (const name of ['', 'mossy kettle', 'kettle!', '@me', '..', 'ķettle', 'a'.repeat(51)]) {
+		expect(validUsername(name), name).toBe(false);
+	}
+});

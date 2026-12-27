@@ -4,11 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"net"
+
+	"github.com/Adve1s/mal-assistant/server/internal/mal"
 )
 
 type config struct {
 	listenAddr   string
 	malClientID  string // Secret: never log it.
+	malBaseURL   string
 	databasePath string
 }
 
@@ -17,6 +20,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 	cfg := config{
 		listenAddr:   getenv("LISTEN_ADDR"),
 		malClientID:  getenv("MAL_CLIENT_ID"),
+		malBaseURL:   getenv("MAL_BASE_URL"),
 		databasePath: getenv("DATABASE_PATH"),
 	}
 	if cfg.listenAddr == "" {
@@ -27,6 +31,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 	}
 	if cfg.malClientID == "" {
 		return config{}, errors.New("MAL_CLIENT_ID is not set")
+	}
+	if cfg.malBaseURL == "" {
+		cfg.malBaseURL = mal.BaseURL
 	}
 	if cfg.databasePath == "" {
 		cfg.databasePath = "catalogue.db"
