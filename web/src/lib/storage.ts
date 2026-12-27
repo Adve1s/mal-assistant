@@ -1,14 +1,13 @@
-import type { Entry } from './api';
+import type { Wishes } from './api';
 
 /** Everything the browser keeps about a visitor. */
-export interface Saved {
+export interface Saved extends Wishes {
 	username: string;
-	entries: Entry[];
 	loadedAt: number; // When the list came from MAL, in milliseconds since 1970.
 }
 
 const key = 'tsugimi';
-const version = 1; // Raise it when Saved changes, so that older data is dropped.
+const version = 2; // Raise it when Saved changes, so that older data is dropped.
 export const keepFor = 30 * 24 * 60 * 60 * 1000; // The privacy policy promises it.
 const freshFor = 24 * 60 * 60 * 1000;
 const clockCorrection = 5 * 60 * 1000; // Clocks get set back a little now and then.

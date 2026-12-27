@@ -3,7 +3,7 @@
 	import type { Pick } from './api';
 	import { facts, name, reason } from './messages';
 
-	let { picks }: { picks?: Pick[] } = $props();
+	let { picks, onhide }: { picks?: Pick[]; onhide?: (pick: Pick) => void } = $props();
 
 	/** MAL has each cover in two sizes. The API gives the large one, whose name ends with an l. */
 	function sizes(picture: string): string | undefined {
@@ -15,7 +15,8 @@
 {#if picks}
 	<ol class="picks">
 		{#each picks as pick (pick.id)}
-			<li class="pick">
+			<!-- Focused after another pick is hidden, or after this one is back. -->
+			<li class="pick" data-id={pick.id} tabindex="-1">
 				<!-- The title is the same link, so keyboards and screen readers skip this one. -->
 				<a
 					class="poster"
@@ -43,6 +44,14 @@
 							{#each reason(pick) as part, i (i)}{#if i % 2}<b>{part}</b>{:else}{part}{/if}{/each}
 						</p>
 					{/if}
+					<button
+						class="quiet dismiss"
+						aria-label="Hide {name(pick)} and show fewer like it"
+						title="Hide this and show fewer like it"
+						onclick={() => onhide?.(pick)}
+					>
+						Hide
+					</button>
 				</div>
 			</li>
 		{/each}
@@ -83,6 +92,11 @@
 		height: 100%;
 		object-fit: cover;
 	}
+	.text {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+	}
 	h2 {
 		font:
 			700 18px/1.3 'Zen Kaku Gothic New',
@@ -109,6 +123,17 @@
 	.reason {
 		margin-top: 10px;
 		font-size: 15px;
+	}
+	.dismiss {
+		min-width: 44px;
+		margin-top: auto;
+		color: var(--muted);
+		font-size: 14px;
+		text-align: left;
+		text-decoration-color: transparent;
+	}
+	.dismiss:hover {
+		text-decoration-color: currentColor;
 	}
 	@media (min-width: 640px) {
 		.picks {

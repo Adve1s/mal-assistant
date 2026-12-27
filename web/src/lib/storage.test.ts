@@ -5,6 +5,8 @@ const now = 1_800_000_000_000;
 const saved = {
 	username: 'mossy_kettle',
 	entries: [{ id: 1, status: 'completed', score: 9 }],
+	notInterested: [5],
+	filters: { length: 'movie' as const, genres: [{ id: 1, name: 'Action' }] },
 	loadedAt: now
 };
 
@@ -42,9 +44,9 @@ test('deletes a list after 30 days', () => {
 });
 
 test.each([
-	['from the future', JSON.stringify({ version: 1, ...saved, loadedAt: now + keepFor })],
-	['of another version', JSON.stringify({ version: 0, ...saved })],
-	['without a date', JSON.stringify({ version: 1, username: 'a', entries: [] })],
+	['from the future', JSON.stringify({ version: 2, ...saved, loadedAt: now + keepFor })],
+	['of another version', JSON.stringify({ version: 1, ...saved })],
+	['without a date', JSON.stringify({ version: 2, username: 'a', entries: [] })],
 	['that is not JSON', 'mossy_kettle']
 ])('deletes data %s', (_, text) => {
 	stored.set('tsugimi', text);

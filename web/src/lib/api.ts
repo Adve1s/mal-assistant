@@ -31,6 +31,25 @@ export interface Picks {
 	new: { matching: number; picks: Pick[] };
 }
 
+export interface Genre {
+	id: number;
+	name: string;
+}
+
+export interface Filters {
+	length?: 'movie' | 'short' | 'long';
+	popularity?: 'well_known' | 'lesser_known' | 'hidden_gems';
+	hidePlanned?: boolean;
+	genres: Genre[]; // Any of these, or all when empty.
+}
+
+/** What picks depend on. */
+export interface Wishes {
+	entries: Entry[];
+	notInterested: number[]; // IDs, none of them twice.
+	filters: Filters;
+}
+
 /** Why there is no answer: the API's codes that a visitor can cause, and two of our own. */
 export type ProblemCode =
 	| 'user_not_found'
@@ -50,6 +69,7 @@ export interface Problem {
 
 export type ListAnswer = { entries: Entry[] } | { problem: Problem };
 export type PicksAnswer = { picks: Picks } | { problem: Problem };
+export type GenresAnswer = { genres: Genre[] } | { problem: Problem };
 
 const apiCodes: readonly string[] = [
 	'user_not_found',
@@ -78,9 +98,15 @@ export async function fetchList(username: string, signal: AbortSignal): Promise<
 	return { problem: { code: 'unknown' } };
 }
 
-/** Asks the server for picks for a list. It never throws, also when signal aborts it. */
-export async function fetchPicks(entries: Entry[], signal: AbortSignal): Promise<PicksAnswer> {
-	const answer = await post<Picks>('/api/v1/recommendations', { entries }, signal);
+/** Asks the server for picks. It never throws, also when signal aborts it. */
+export async function fetchPicks(wishes: Wishes, signal: AbortSignal): Promise<PicksAnswer> {
+	const { entries, notInterested, filters } = wishes;
+	const content = {
+		entries,
+		notInterested,
+		filters: { ...filters, genres: filters.genres.map((genre) => genre.id) }
+	};
+	const answer = await post<Picks>('/api/v1/recommendations', content, signal);
 	if ('problem' in answer) {
 		// The visitor typed nothing here, so it isn't about the username.
 		return answer.problem.code === 'bad_request' ? { problem: { code: 'unknown' } } : answer;
@@ -88,10 +114,26 @@ export async function fetchPicks(entries: Entry[], signal: AbortSignal): Promise
 	return answer.main && answer.new ? { picks: answer } : { problem: { code: 'unknown' } };
 }
 
-async function post<Answer extends object>(
+/** Asks the server which genres picks can have. It never throws. */
+export async function fetchGenres(): Promise<GenresAnswer> {
+	const answer = await ask<{ genres: Genre[] }>('/api/v1/genres', {});
+	if ('problem' in answer || answer.genres) return answer;
+	return { problem: { code: 'unknown' } };
+}
+
+function post<Answer extends object>(url: string, content: object, signal: AbortSignal) {
+	const options = {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(content)
+	};
+	return ask<Answer>(url, options, signal);
+}
+
+async function ask<Answer extends object>(
 	url: string,
-	content: object,
-	signal: AbortSignal
+	options: RequestInit,
+	signal?: AbortSignal
 ): Promise<Answer | { problem: Problem }> {
 	// Not AbortSignal.any, which Safari only has since 17.4.
 	const request = new AbortController();
@@ -101,24 +143,19 @@ async function post<Answer extends object>(
 		timedOut = true;
 		abort();
 	}, timeout);
-	signal.addEventListener('abort', abort);
-	if (signal.aborted) abort();
+	signal?.addEventListener('abort', abort);
+	if (signal?.aborted) abort();
 
 	let response: Response;
 	let body: string;
 	try {
-		response = await fetch(url, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(content),
-			signal: request.signal
-		});
+		response = await fetch(url, { ...options, signal: request.signal });
 		body = await response.text();
 	} catch {
 		return { problem: { code: timedOut ? 'unknown' : 'offline' } };
 	} finally {
 		clearTimeout(timer);
-		signal.removeEventListener('abort', abort);
+		signal?.removeEventListener('abort', abort);
 	}
 	try {
 		const answer = JSON.parse(body) as (Answer & { error?: Problem }) | null;

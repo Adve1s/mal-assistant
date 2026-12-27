@@ -1,6 +1,15 @@
 import { expect, test } from 'vitest';
 import type { Pick } from './api';
-import { day, facts, message, reason, reloadMessage } from './messages';
+import {
+	day,
+	facts,
+	message,
+	reason,
+	reloadMessage,
+	activeFilters,
+	narrow,
+	updateMessage
+} from './messages';
 
 test.each([
 	[undefined, 'in a few minutes'],
@@ -65,4 +74,39 @@ test.each<[Partial<Pick>, string]>([
 ])('gives the reason for %o', (known, want) => {
 	const parts = reason({ ...pick, ...known });
 	expect(parts.map((part, i) => (i % 2 ? `<${part}>` : part)).join('')).toBe(want);
+});
+
+test('lists the active filters, each with the change that removes it', () => {
+	const [comedy, drama] = [
+		{ id: 4, name: 'Comedy' },
+		{ id: 8, name: 'Drama' }
+	];
+	expect(activeFilters({ genres: [] })).toEqual([]);
+	expect(
+		activeFilters({
+			length: 'short',
+			popularity: 'hidden_gems',
+			hidePlanned: true,
+			genres: [comedy, drama]
+		})
+	).toEqual([
+		{ label: 'Up to 14 episodes', without: { length: undefined } },
+		{ label: 'Hidden gems', without: { popularity: undefined } },
+		{ label: 'Planned hidden', without: { hidePlanned: false } },
+		{ label: 'Comedy', without: { genres: [drama] } },
+		{ label: 'Drama', without: { genres: [comedy] } }
+	]);
+});
+
+test('says how few picks fit the filters', () => {
+	expect(narrow(0)).toBe('Nothing in this tab fits your filters. Try removing one.');
+	expect(narrow(1)).toBe('Only 1 pick fits your filters. Remove one to see more.');
+	expect(narrow(5)).toBe('Only 5 picks fit your filters. Remove one to see more.');
+});
+
+test('explains that picks are from before the last change', () => {
+	expect(updateMessage({ code: 'rate_limited', retryAfterSeconds: 4 })).toEqual({
+		title: 'Couldn’t update your picks',
+		text: 'They don’t have your last change yet. Too many requests. This connection has sent a lot of requests. Try again in about 5 seconds.'
+	});
 });

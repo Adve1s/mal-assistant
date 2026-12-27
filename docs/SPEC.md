@@ -86,6 +86,8 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 - A saved list under a day old (*start*) is shown without calling MAL, both when the visitor comes back and when they enter the same username again, in any letter case.
 - An older one is loaded again from MAL in both cases. "Reload" and another username always call MAL.
 - When loading the same list again fails, the saved one stays, with a message.
+- Filters and "Not interested" are saved with the list and stay when it is loaded again. Another username starts without them.
+- "Not interested" can be undone right after, and for all hidden anime at once in the filters.
 
 ## Technical decisions
 
@@ -131,7 +133,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - Log the route pattern, status and duration. No IP addresses.
 - Take the visitor's IP from the `X-Forwarded-For` header Caddy sets. The connection itself always comes from Caddy, so using that address would put all visitors under one limit. Don't publish the app's port.
 - Per-IP rate limit counters live in memory and are dropped after 10 minutes without use.
-- The browser keeps the username, list and "Not interested" choices for 30 days after the last refresh. "Clear saved list" deletes them at once.
+- The browser keeps the username, list, filters and "Not interested" choices for 30 days after the last refresh. "Clear saved list" deletes them at once.
 - Next to the button: "By continuing you agree to the privacy policy", with a link. What is kept, where and for how long is explained in the policy, not on the home page. Nothing is fetched before the button is pressed.
 - Cover images load from MAL's CDN, so MAL sees visitors' IP addresses. The privacy policy must say so.
 

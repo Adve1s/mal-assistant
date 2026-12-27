@@ -2,7 +2,7 @@
 
 Personal anime recommendations based on your [MyAnimeList](https://myanimelist.net) list.
 
-**Status:** in development. The website shows picks, without filters and "Not interested" yet. The API is described in [docs/SPEC.md](docs/SPEC.md#api).
+**Status:** in development. The website is complete except for the privacy policy and abuse contact. The API is described in [docs/SPEC.md](docs/SPEC.md#api).
 
 ## Run
 
