@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { day } from '#lib/messages.ts';
@@ -11,8 +10,6 @@
 			void goto(resolve('/'), { replace: true });
 		}
 	});
-
-	onDestroy(() => visitor.cancel());
 </script>
 
 <svelte:head>
@@ -20,27 +17,27 @@
 </svelte:head>
 
 <main class="wrap">
-	{#if visitor.loading}
-		<div class="results-head">
-			<h1>Finding your picks</h1>
+	<div class="results-head">
+		<!-- One element for both, or screen readers wouldn't announce the change. -->
+		<h1 aria-live="polite">
+			{#if visitor.loading}Finding your picks{:else if visitor.saved}Your list is loaded{/if}
+		</h1>
+		{#if visitor.loading}
 			<p>This takes a few seconds, or up to 20 when it’s busy.</p>
-		</div>
+		{:else if visitor.saved}
+			<p>It has {visitor.saved.entries.length} anime. Your picks will show up here soon.</p>
+			<div class="list-line muted">
+				<span>{visitor.saved.username}’s list, loaded {day(visitor.saved.loadedAt)}</span>
+				<a class="quiet" href={resolve('/')}>Use another username</a>
+			</div>
+		{/if}
+	</div>
+	{#if visitor.loading}
 		<ol class="picks waiting" aria-hidden="true">
 			{#each { length: 10 }, n (n)}
 				<li class="pick"><div class="poster" style:--n={n}></div></li>
 			{/each}
 		</ol>
-	{:else if visitor.saved}
-		<div class="results-head">
-			<h1>Your list is loaded</h1>
-			<p>
-				It has {visitor.saved.entries.length} anime. Your picks will show up here soon.
-			</p>
-			<div class="list-line muted">
-				<span>{visitor.saved.username}’s list, loaded {day(visitor.saved.loadedAt)}</span>
-				<a class="quiet" href={resolve('/')}>Use another username</a>
-			</div>
-		</div>
 	{/if}
 </main>
 

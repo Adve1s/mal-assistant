@@ -43,7 +43,7 @@ class Visitor {
 		if (request.signal.aborted) return;
 		if ('problem' in answer) {
 			this.problem = { ...answer.problem, username };
-			// loading stays true until the picks page is gone and calls cancel.
+			// loading stays true until the home page is there and the layout calls cancel.
 			history.back();
 			return;
 		}

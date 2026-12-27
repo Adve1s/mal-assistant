@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { message } from '#lib/messages.ts';
 	import Shelf from '#lib/Shelf.svelte';
@@ -8,6 +8,14 @@
 	let input: HTMLInputElement;
 
 	const failed = $derived(visitor.problem && message(visitor.problem, visitor.problem.username));
+
+	async function submit(event: SubmitEvent) {
+		event.preventDefault();
+		void visitor.load();
+		if (!visitor.problem) return;
+		await tick(); // The message has to be there first, because the field refers to it.
+		input.focus();
+	}
 
 	onDestroy(() => (visitor.problem = undefined));
 </script>
@@ -30,15 +38,16 @@
 				<span style="white-space: nowrap">No sign-up.</span>
 			</p>
 		</div>
-		<form
-			onsubmit={(e) => {
-				e.preventDefault();
-				void visitor.load();
-				if (visitor.problem) input.focus();
-			}}
-		>
+		<form onsubmit={submit}>
 			{#if failed}
-				<div class="notice" role="alert" id="message">
+				<!-- Focused, so that screen readers read it after coming back from the picks page. -->
+				<div
+					class="notice"
+					role="alert"
+					id="message"
+					tabindex="-1"
+					{@attach (box: HTMLElement) => box.focus()}
+				>
 					<strong>{failed.title}</strong>
 					{failed.text}
 				</div>
@@ -55,6 +64,7 @@
 				autocomplete="username"
 				autocapitalize="none"
 				spellcheck="false"
+				aria-invalid={visitor.problem?.code === 'bad_request' || undefined}
 				aria-describedby={failed && 'message'}
 			/>
 			<button class="primary">Show my picks</button>

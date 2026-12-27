@@ -12,6 +12,8 @@
 	let { children }: LayoutProps = $props();
 
 	afterNavigate(({ type, to }) => {
+		// Leaving the picks page also stops the loading.
+		if (to?.route.id !== '/picks') visitor.cancel();
 		if (type !== 'enter') return;
 		visitor.restore();
 		// Someone who comes back goes straight to the picks.
@@ -25,7 +27,10 @@
 	}
 </script>
 
-<svelte:window {onstorage} />
+<svelte:window
+	{onstorage}
+	onpageshow={(e: PageTransitionEvent) => e.persisted && visitor.restore()}
+/>
 <svelte:document
 	onvisibilitychange={() => document.visibilityState === 'visible' && visitor.restore()}
 />
@@ -37,7 +42,9 @@
 	{/each}
 </svelte:head>
 
-<header class="top wrap"><a class="wordmark" href={resolve('/')}>Tsugimi</a></header>
+<header class="top wrap">
+	<a class="wordmark" href={resolve(visitor.saved ? '/picks' : '/')}>Tsugimi</a>
+</header>
 
 {@render children()}
 

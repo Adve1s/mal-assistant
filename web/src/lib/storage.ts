@@ -10,6 +10,7 @@ export interface Saved {
 const key = 'tsugimi';
 const version = 1; // Raise it when Saved changes, so that older data is dropped.
 export const keepFor = 30 * 24 * 60 * 60 * 1000; // The privacy policy promises it.
+const clockCorrection = 5 * 60 * 1000; // Clocks get set back a little now and then.
 
 // Storage can be full or blocked. The site then works until the tab is closed.
 
@@ -31,8 +32,8 @@ export function read(now = Date.now()): Saved | undefined {
 		if (text === null) return undefined;
 		const { version: savedVersion, ...saved } = JSON.parse(text) as Saved & { version: number };
 		const age = now - saved.loadedAt;
-		// A negative age means that the clock was wrong, so the real one is unknown.
-		if (savedVersion === version && age >= 0 && age < keepFor) return saved;
+		// A list from the future means that the clock was wrong, so its age is unknown.
+		if (savedVersion === version && age > -clockCorrection && age < keepFor) return saved;
 	} catch {
 		// Blocked, or not ours.
 	}

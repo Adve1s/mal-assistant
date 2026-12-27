@@ -58,7 +58,7 @@ test('stops when the visitor leaves and when there is no answer for very long', 
 
 	const silent = fetchList('a', signal);
 	await vi.advanceTimersByTimeAsync(120_000);
-	expect(await silent).toEqual({ problem: { code: 'offline' } });
+	expect(await silent).toEqual({ problem: { code: 'unknown' } });
 	vi.useRealTimers();
 });
 

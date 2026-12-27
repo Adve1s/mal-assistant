@@ -86,6 +86,10 @@ a {
 	color: var(--muted);
 }
 
+/* Only focused for screen readers. */
+.notice:focus-visible {
+	outline: none;
+}
 /* Pink can't be seen on the light boxes. */
 .notice :focus-visible,
 .toast :focus-visible {

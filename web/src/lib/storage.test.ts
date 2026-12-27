@@ -23,6 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 test('gives back what was written', () => {
 	write(saved);
 	expect(read(now)).toEqual(saved);
+	expect(read(now - 1000)).toEqual(saved); // The clock was set back.
 });
 
 test('is empty at first and after a removal', () => {
@@ -41,7 +42,7 @@ test('deletes a list after 30 days', () => {
 });
 
 test.each([
-	['from the future', JSON.stringify({ version: 1, ...saved, loadedAt: now + 1 })],
+	['from the future', JSON.stringify({ version: 1, ...saved, loadedAt: now + keepFor })],
 	['of another version', JSON.stringify({ version: 0, ...saved })],
 	['without a date', JSON.stringify({ version: 1, username: 'a', entries: [] })],
 	['that is not JSON', 'mossy_kettle']

@@ -49,7 +49,11 @@ export async function fetchList(username: string, signal: AbortSignal): Promise<
 	// Not AbortSignal.any, which Safari only has since 17.4.
 	const request = new AbortController();
 	const abort = () => request.abort();
-	const timer = setTimeout(abort, timeout);
+	let timedOut = false;
+	const timer = setTimeout(() => {
+		timedOut = true;
+		abort();
+	}, timeout);
 	signal.addEventListener('abort', abort);
 	if (signal.aborted) abort();
 
@@ -64,7 +68,7 @@ export async function fetchList(username: string, signal: AbortSignal): Promise<
 		});
 		body = await response.text();
 	} catch {
-		return { problem: { code: 'offline' } };
+		return { problem: { code: timedOut ? 'unknown' : 'offline' } };
 	} finally {
 		clearTimeout(timer);
 		signal.removeEventListener('abort', abort);
