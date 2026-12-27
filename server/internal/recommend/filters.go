@@ -42,6 +42,12 @@ const (
 	lastLesserKnown = 2000
 )
 
+// Valid says whether f has only the choices above.
+func (f Filters) Valid() bool {
+	return slices.Contains([]Length{AnyLength, Movie, Short, Long}, f.Length) &&
+		slices.Contains([]Popularity{AnyPopularity, WellKnown, LesserKnown, HiddenGems}, f.Popularity)
+}
+
 func (f Filters) match(a *catalogue.Anime) bool {
 	if len(f.Genres) > 0 && !slices.ContainsFunc(a.Genres, func(id int) bool { return slices.Contains(f.Genres, id) }) {
 		return false

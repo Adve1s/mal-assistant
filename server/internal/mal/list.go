@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 )
 
@@ -23,20 +24,31 @@ const maxPages = 100
 // answer a huge one with a 403, which stops calls for everyone.
 var validUsername = regexp.MustCompile(`^[A-Za-z0-9_-]{1,50}$`)
 
+// ValidUsername says whether MAL can have a user with this name.
+func ValidUsername(username string) bool { return validUsername.MatchString(username) }
+
 // ListEntry is one anime on a visitor's list.
 type ListEntry struct {
 	AnimeID int
-	Status  string // watching, completed, on_hold, dropped or plan_to_watch
+	Status  string // One of statuses.
 	Score   int    // 1-10, or 0 when not scored
 }
 
-// UserList returns a user's whole anime list, which can be empty. Its errors are
-// ErrUserNotFound, ErrListPrivate, *UnavailableError, *BusyError or ctx's error.
+var statuses = []string{"watching", "completed", "on_hold", "dropped", "plan_to_watch"}
+
+// Valid says whether e can be on a list.
+func (e ListEntry) Valid() bool {
+	return e.AnimeID > 0 && slices.Contains(statuses, e.Status) && e.Score >= 0 && e.Score <= 10
+}
+
+// UserList returns a user's whole anime list, which can be empty. Every entry is valid and
+// no anime is on it twice. Entries that aren't valid are left out. Its errors are ErrUserNotFound, ErrListPrivate, *UnavailableError, *BusyError or ctx's error.
 func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, error) {
-	if !validUsername.MatchString(username) {
+	if !ValidUsername(username) {
 		return nil, ErrUserNotFound
 	}
 	entries := []ListEntry{}
+	indexOf := map[int]int{} // By anime ID.
 	for page := range maxPages {
 		p := nextPage
 		switch {
@@ -73,8 +85,26 @@ func (c *Client) UserList(ctx context.Context, username string) ([]ListEntry, er
 			c.log.Warn("MAL sent a list in an unknown format") // err could quote the list.
 			return nil, &UnavailableError{RetryAfter: retryAfterFailure}
 		}
+		invalid := 0
 		for _, d := range answer.Data {
-			entries = append(entries, ListEntry{d.Node.ID, d.ListStatus.Status, d.ListStatus.Score})
+			e := ListEntry{d.Node.ID, d.ListStatus.Status, d.ListStatus.Score}
+			if !e.Valid() {
+				invalid++
+				continue
+			}
+			// MAL repeats an entry when the list changes between two pages. The later one is newer.
+			if i, repeated := indexOf[e.AnimeID]; repeated {
+				entries[i] = e
+				continue
+			}
+			indexOf[e.AnimeID] = len(entries)
+			entries = append(entries, e)
+		}
+		if invalid > 0 {
+			c.log.Warn("MAL sent list entries with unknown values", "entries", invalid)
+			if invalid == len(answer.Data) { // Then it's the format, and not one odd entry.
+				return nil, &UnavailableError{RetryAfter: retryAfterFailure}
+			}
 		}
 		if answer.Paging.Next == "" {
 			return entries, nil

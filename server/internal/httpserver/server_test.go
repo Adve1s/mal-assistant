@@ -18,6 +18,9 @@ import (
 // marker stands for personal data and must never reach the log.
 const marker = "marker-username"
 
+// noAPI registers no routes.
+func noAPI(*http.ServeMux) {}
+
 // healthy is a dataHealth without problems.
 func healthy() error { return nil }
 
@@ -27,7 +30,7 @@ func newTestServer() (http.Handler, *bytes.Buffer) {
 		"index.html":  {Data: []byte("home page")},
 		"_app/app.js": {Data: []byte("script")},
 	}
-	return New(slog.New(slog.NewJSONHandler(logs, nil)), files, healthy).Handler, logs
+	return New(slog.New(slog.NewJSONHandler(logs, nil)), files, healthy, noAPI).Handler, logs
 }
 
 func TestRoutes(t *testing.T) {
@@ -79,7 +82,7 @@ func TestRoutes(t *testing.T) {
 func TestDataHealthProblem(t *testing.T) {
 	handler := New(slog.New(slog.DiscardHandler), fstest.MapFS{}, func() error {
 		return errors.New("the catalogue is 80 hours old")
-	}).Handler
+	}, noAPI).Handler
 	for path, want := range map[string]int{"/health/data": 503, "/health": 200} {
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, httptest.NewRequest("GET", path, nil))
@@ -130,7 +133,7 @@ func TestPanicDuringResponse(t *testing.T) {
 }
 
 func TestServerSettings(t *testing.T) {
-	server := New(slog.New(slog.DiscardHandler), fstest.MapFS{}, healthy)
+	server := New(slog.New(slog.DiscardHandler), fstest.MapFS{}, healthy, noAPI)
 
 	if server.ReadTimeout <= 0 {
 		t.Error("no ReadTimeout: an unfinished request body would block shutdown")
@@ -142,7 +145,7 @@ func TestServerSettings(t *testing.T) {
 }
 
 func TestEmbeddedWebsite(t *testing.T) {
-	handler := New(slog.New(slog.DiscardHandler), website.Files(), healthy).Handler
+	handler := New(slog.New(slog.DiscardHandler), website.Files(), healthy, noAPI).Handler
 	res := httptest.NewRecorder()
 
 	handler.ServeHTTP(res, httptest.NewRequest("GET", "/", nil))

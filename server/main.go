@@ -13,9 +13,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Adve1s/mal-assistant/server/internal/api"
 	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
 	"github.com/Adve1s/mal-assistant/server/internal/httpserver"
 	"github.com/Adve1s/mal-assistant/server/internal/mal"
+	"github.com/Adve1s/mal-assistant/server/internal/recommend"
+	"github.com/Adve1s/mal-assistant/server/internal/scoring"
 	"github.com/Adve1s/mal-assistant/server/internal/website"
 )
 
@@ -46,6 +49,24 @@ func runUntilStopped(ctx context.Context, job func(context.Context)) (stop func(
 	}
 }
 
+// assemble connects the parts of the app. The caller runs and closes them.
+func assemble(ctx context.Context, log *slog.Logger, client *mal.Client, databasePath string) (*http.Server, *catalogue.Service, error) {
+	model, err := scoring.Load()
+	if err != nil {
+		return nil, nil, fmt.Errorf("load models: %w", err)
+	}
+	recommender := recommend.New(model)
+	anime, err := catalogue.Open(ctx, log, client, databasePath, func(snapshot *catalogue.Snapshot) {
+		start := time.Now()
+		recommender.Use(snapshot)
+		log.Info("recommendations prepared", "duration_ms", time.Since(start).Milliseconds())
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return httpserver.New(log, website.Files(), anime.Health, api.New(client, recommender).Register), anime, nil
+}
+
 // run serves until the process is told to stop, then lets open requests finish.
 func run(log *slog.Logger) error {
 	// Docker stops containers with SIGTERM; Ctrl+C sends SIGINT.
@@ -60,7 +81,7 @@ func run(log *slog.Logger) error {
 	// Deferred calls run last to first: the jobs stop, then the MAL client they use, and
 	// then the database closes.
 	client := mal.New(log, mal.BaseURL, cfg.malClientID)
-	anime, err := catalogue.Open(ctx, log, client, cfg.databasePath)
+	server, anime, err := assemble(ctx, log, client, cfg.databasePath)
 	if err != nil {
 		return err
 	}
@@ -74,7 +95,6 @@ func run(log *slog.Logger) error {
 	}
 	log.Info("listening", "address", listener.Addr().String())
 
-	server := httpserver.New(log, website.Files(), anime.Health)
 	defer runUntilStopped(ctx, anime.Run)()
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()

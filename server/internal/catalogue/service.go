@@ -36,6 +36,7 @@ type Service struct {
 	mal     MAL
 	store   *store
 	current atomic.Pointer[Snapshot]
+	use     func(*Snapshot)
 
 	// Used only by Run, so they need no lock.
 	nextRefresh      time.Time
@@ -43,13 +44,14 @@ type Service struct {
 	relationFailures int // In a row.
 }
 
-// Open reads the catalogue from the database file, which it creates if needed.
-func Open(ctx context.Context, log *slog.Logger, client MAL, path string) (*Service, error) {
+// Open reads the catalogue from the database file, which it creates if needed. It calls use with
+// the catalogue, which can still be empty, before it returns. Run calls it again after each refresh.
+func Open(ctx context.Context, log *slog.Logger, client MAL, path string, use func(*Snapshot)) (*Service, error) {
 	store, err := openStore(ctx, path)
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{log: log, mal: client, store: store}
+	s := &Service{log: log, mal: client, store: store, use: use}
 	if err := s.load(ctx); err != nil {
 		store.db.Close()
 		return nil, fmt.Errorf("load catalogue: %w", err)
@@ -63,8 +65,7 @@ func Open(ctx context.Context, log *slog.Logger, client MAL, path string) (*Serv
 // Close closes the database. Call it after Run has returned.
 func (s *Service) Close() error { return s.store.db.Close() }
 
-// Current returns the latest catalogue. A request should call it once and keep the
-// result, because the next call can return a newer one.
+// Current returns the latest catalogue.
 func (s *Service) Current() *Snapshot { return s.current.Load() }
 
 // Health returns why the data is or will soon be out of date, or nil.
@@ -193,6 +194,7 @@ func (s *Service) load(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	s.use(snapshot)
 	s.current.Store(snapshot)
 	return nil
 }

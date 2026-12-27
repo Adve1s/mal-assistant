@@ -12,9 +12,10 @@ import (
 
 // New returns a server that is ready to Serve. website is the static site's root.
 // dataHealth returns why the anime data is out of date, or nil. Its error is shown to
-// anyone who asks.
-func New(logger *slog.Logger, website fs.FS, dataHealth func() error) *http.Server {
+// anyone who asks. registerAPI adds the API's routes.
+func New(logger *slog.Logger, website fs.FS, dataHealth func() error, registerAPI func(*http.ServeMux)) *http.Server {
 	mux := http.NewServeMux()
+	registerAPI(mux)
 	mux.HandleFunc("GET /health", health)
 	mux.HandleFunc("GET /health/data", func(w http.ResponseWriter, r *http.Request) {
 		if err := dataHealth(); err != nil {

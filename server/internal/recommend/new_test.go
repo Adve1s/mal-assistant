@@ -25,7 +25,7 @@ func TestLevels(t *testing.T) {
 		for _, id := range model.Candidates[:test.liked] {
 			entries = append(entries, mal.ListEntry{AnimeID: id, Status: "completed"})
 		}
-		got := recommender.Recommend(snapshot, Request{Entries: entries})
+		got := recommendAll(snapshot, Request{Entries: entries})
 		if got.Level != test.want || len(got.Main.Picks) != maxPicks || len(got.New.Picks) != maxNew {
 			t.Errorf("%d liked: got %d %s picks and %d new ones, want %s", test.liked, len(got.Main.Picks), got.Level, len(got.New.Picks), test.want)
 		}
@@ -98,7 +98,7 @@ func TestNewRules(t *testing.T) {
 		{name: "filtered", change: func(a *catalogue.Anime) { a.Type = "movie" }, request: Request{Filters: Filters{Length: Short}}, gone: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got := recommender.Recommend(withNew(func(byID map[int]*catalogue.Anime) {
+			got := recommendAll(withNew(func(byID map[int]*catalogue.Anime) {
 				if test.change != nil {
 					test.change(byID[firstNewID])
 				}
@@ -123,7 +123,7 @@ func TestNewRules(t *testing.T) {
 
 func TestPlannedBadgeOnNew(t *testing.T) {
 	entries := []mal.ListEntry{{AnimeID: firstNewID, Status: "plan_to_watch"}}
-	for i, p := range recommender.Recommend(withNew(nil), Request{Entries: entries}).New.Picks {
+	for i, p := range recommendAll(withNew(nil), Request{Entries: entries}).New.Picks {
 		if p.Planned != (i == 0) {
 			t.Errorf("place %d: planned = %v", i+1, p.Planned)
 		}
@@ -149,7 +149,7 @@ func TestNewFollowsTaste(t *testing.T) {
 		}
 	})
 	place := func(request Request) int {
-		return slices.Index(ids(recommender.Recommend(snapshot, request).New.Picks), alike[0])
+		return slices.Index(ids(recommendAll(snapshot, request).New.Picks), alike[0])
 	}
 
 	if got := place(Request{}); got != -1 {
@@ -252,7 +252,7 @@ func TestHighest(t *testing.T) {
 
 func TestNothingMatches(t *testing.T) {
 	for _, entries := range [][]mal.ListEntry{nil, liked} {
-		got := recommender.Recommend(withNew(nil), Request{Entries: entries, Filters: Filters{Genres: []int{99}}})
+		got := recommendAll(withNew(nil), Request{Entries: entries, Filters: Filters{Genres: []int{99}}})
 		if len(got.Main.Picks)+got.Main.Matching+len(got.New.Picks)+got.New.Matching > 0 {
 			t.Errorf("%d entries: got %d and %d picks", len(entries), got.Main.Matching, got.New.Matching)
 		}
@@ -261,7 +261,7 @@ func TestNothingMatches(t *testing.T) {
 
 // Before the first refresh there is nothing to pick, which must not fail.
 func TestEmptyCatalogue(t *testing.T) {
-	got := recommender.Recommend(catalogue.NewSnapshot(madeUp(nil).RefreshedAt, nil, nil), Request{Entries: liked, NotInterested: []int{1}})
+	got := recommendAll(catalogue.NewSnapshot(madeUp(nil).RefreshedAt, nil, nil), Request{Entries: liked, NotInterested: []int{1}})
 	if len(got.Main.Picks) > 0 || len(got.New.Picks) > 0 {
 		t.Errorf("got %d and %d picks", len(got.Main.Picks), len(got.New.Picks))
 	}

@@ -78,6 +78,10 @@ func New(log *slog.Logger, baseURL, clientID string) *Client {
 	}
 }
 
+// UseTransport replaces how requests are sent, so that other packages' tests can reach a fake
+// server. Call it before Run.
+func (c *Client) UseTransport(t http.RoundTripper) { c.http.Transport = t }
+
 // Run sends the queued requests until ctx is cancelled. Call it once, in its own
 // goroutine, and stop it only after everything that uses the client.
 func (c *Client) Run(ctx context.Context) {

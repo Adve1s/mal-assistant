@@ -169,7 +169,7 @@ func TestOneRequestAtATime(t *testing.T) {
 
 func TestStartedListGoesFirst(t *testing.T) {
 	run(t, func(t *testing.T, f fixture) {
-		f.mal.SetList("long", make([]maltest.Entry, 2500)...)
+		f.mal.SetList("long", completed(2500)...)
 		long := start(func() error { _, err := f.UserList(t.Context(), "long"); return err })
 		other := start(func() error { return f.list(t) })
 		if err := errors.Join(<-long, <-other); err != nil {
@@ -273,7 +273,7 @@ func TestVisitorsDoNotStopJobs(t *testing.T) {
 
 func TestHugeListLetsVisitorsIn(t *testing.T) {
 	run(t, func(t *testing.T, f fixture) {
-		f.mal.SetList("huge", make([]maltest.Entry, 30_000)...)
+		f.mal.SetList("huge", completed(30_000)...)
 		huge := start(func() error { _, err := f.UserList(t.Context(), "huge"); return err })
 		began := time.Now()
 		if err := f.list(t); err != nil {
@@ -290,7 +290,7 @@ func TestHugeListLetsVisitorsIn(t *testing.T) {
 
 func TestHugeListGivesUpWhenOthersKeepComing(t *testing.T) {
 	run(t, func(t *testing.T, f fixture) {
-		f.mal.SetList("huge", make([]maltest.Entry, 30_000)...)
+		f.mal.SetList("huge", completed(30_000)...)
 		huge := start(func() error { _, err := f.UserList(t.Context(), "huge"); return err })
 		var others []<-chan error
 		for range 40 { // As fast as MAL may be asked, so the line never empties.
