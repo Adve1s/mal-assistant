@@ -74,6 +74,12 @@ func (m *Model) Score(entries []mal.ListEntry) *Result {
 	return r
 }
 
+// Knows says whether the models learn anything from an anime on a list.
+func (m *Model) Knows(animeID int) bool {
+	_, known := m.rowOf[animeID]
+	return known
+}
+
 // Reasons returns the liked anime that add at least 0.01 to each pick's score, the one that
 // adds most first. Picks are indexes in Scores. Every call runs the net once for each liked
 // anime, so ask for all picks at once.

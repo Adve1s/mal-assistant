@@ -27,14 +27,17 @@ func NewSnapshot(refreshedAt time.Time, anime []*Anime, genres map[int]string) *
 	}
 	s.setFranchises()
 	for _, a := range anime {
-		a.Recommendable = a.RelationsKnown &&
-			slices.Contains(recommendableTypes, a.Type) &&
-			a.Status != "not_yet_aired" &&
-			a.Rating != "rx" &&
-			!slices.ContainsFunc(a.Genres, func(id int) bool { return slices.Contains(explicitGenres, id) }) &&
-			!s.hasEarlier(a)
+		a.Recommendable = a.RelationsKnown && Allowed(a) && !s.hasEarlier(a)
 	}
 	return s
+}
+
+// Allowed says whether a follows the product rules that need no relations.
+func Allowed(a *Anime) bool {
+	return slices.Contains(recommendableTypes, a.Type) &&
+		a.Status != "not_yet_aired" &&
+		a.Rating != "rx" &&
+		!slices.ContainsFunc(a.Genres, func(id int) bool { return slices.Contains(explicitGenres, id) })
 }
 
 // setFranchises gives every group of connected anime the ID of its most popular one.

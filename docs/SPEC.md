@@ -46,22 +46,24 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 | 20+ | Personal picks. |
 
 - With only 5 ratings, liked or not, the models find 50% of what they can and a popularity list 40%. With 10 it is 54% against 39%, with 20 55% against 36%. Measured as in the Models section, but with the rest of each list hidden, so don't compare with the numbers there.
-- The popular list and the New section without liked anime both use the New formula without its similarity part.
+- The popular list and the New section without liked anime both use the New formula without its taste part. The popular list ranks the candidates in the models, and only those above their average are picks.
 - A list with no entries at all gets the `list_empty` message instead.
 
 **New section**
-- Candidates: not in the model, started on or after 1 January 2025, at least 10,000 list users (*start*; 483 in the December 2026 snapshot). The model covers only about half of winter 2025 and nothing from spring 2025 on, although the dataset runs to July.
-- Rank by `z(log list users) + 0.5 × z(MAL score) + 0.5 × z(similarity)` (weights: *start*). `z` is standardised over all candidates above, before the visitor's exclusions and filters.
-- Similarity is the average cosine similarity to the liked anime, over genres (weight 0.5, rare genres count more), studios (0.2), source, type and age rating (0.15), and start year (0.1, fading over about 5 years).
-- The reason names shared genres. It must not claim that similar users liked it.
-- The similarity weight trades accuracy for variety. Measured on anime from 2023 and 2024 treated as new (1,255 users, 10 picks, about ± 1 point) and on the real candidates. 0.5 costs almost no hits and finds the most lesser-known anime:
+- Candidates: not a candidate in the models, started on or after 1 January 2025, with a MAL score and at least 10,000 list users (*start*; 490 in the December 2026 catalogue). The models cover only about half of winter 2025 and nothing from spring 2025 on, although the dataset runs to July.
+- Rank by `z(log list users) + 0.5 × z(MAL score) + 0.5 × z(taste)`. `z` is standardised over all candidates above, before the rules on relations and franchises, the visitor's exclusions and filters.
+- Taste says how much more the visitor would like the anime than a typical visitor would. Both get the models' scores for all candidates in the models, standardised. Taste is the average difference over the 50 of those that are most similar to the new anime. The typical visitor has completed the 30 most popular anime that the models know. Without a typical visitor the New sections of two visitors share more picks.
+- Similarity between two anime is the cosine over genres (weight 0.5, rare genres count more), studios (0.2), source, type and age rating (0.15), and start year (0.1, fading over about 10 years).
+- The reason names up to two genres shared with liked anime. It must not claim that similar users liked it.
+- The taste weight trades accuracy for variety. Measured on anime from 2023 and 2024 treated as new (1,255 users, 10 picks, about ± 1 point) and on the real candidates:
 
-| Similarity weight | Hits, all | Hits outside the 500 most popular | Picks shared with the unpersonalised top 10 |
-|---|---|---|---|
-| 0 | 54% | 30% | 10 |
-| 0.5 | 53% | 32% | about 8 |
-| 1 | 44% | 31% | about 6 |
-| 2 | 37% | 28% | about 3 |
+| Taste weight | Hits, all | Hits outside the 500 most popular | Picks shared with the unpersonalised top 10 | Picks shared by two users |
+|---|---|---|---|---|
+| 0 | 54% | 30% | 10 | 10 |
+| 0.25 | 55% | 39% | about 9 | about 9 |
+| 0.5 | 55% | 40% | about 8 | about 7 |
+| 0.75 | 53% | 39% | about 6 | about 5 |
+| 1 | 48% | 36% | about 5 | about 3 |
 
 **Filters**
 - Genre: any of the selected ones.
@@ -69,11 +71,11 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 - Popularity, by the API's `popularity` field (its `rank` field is the score rank): well-known 1-500, lesser-known 501-2,000, hidden gems 2,001+ (*start*).
 - Filters apply to both sections before the top picks are chosen, so a filtered list is as full as possible.
 - "Hide planned" hides the whole franchise of a planned anime.
-- Only anime that score above the visitor's average over all candidates in the models are picks. "Not interested" changes their order but not which these are. When fewer than 20 match, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
+- Only anime that score above the visitor's average over all candidates in the models are picks. "Not interested" changes their order but not which these are. This limit doesn't apply to the New section. When fewer than 20 match, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
 
 **Not interested** hides the anime's whole franchise and lowers similar anime:
 - Main picks: subtract 4 (*start*) × the average similarity to all not-interested anime, which is the cosine between the two anime's rows of the net's `output`, after subtracting the average row. Anime outside the net only get hidden and don't count for the average. With up to three disliked anime this changes about 2 of 20 picks and costs 0.2 points of hits.
-- New section: subtract 0.25 (*start*) × the average similarity to all not-interested anime. Use the average, not the sum: summed, about five clicks reverse the ranking.
+- New section and popular list: subtract 0.25 (*start*) × `z` of the average similarity to all not-interested anime, as defined for the New section. Use the average, not the sum: summed, about five clicks reverse the ranking.
 
 **Display**
 - English title first with MAL's title below, or MAL's title alone when there is no English one.
@@ -156,7 +158,7 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 | Most popular | 34% | 6% | 35% |
 
 - The model files `model.bin` (18 MB) and `net.bin` (20 MB) are committed and embedded in the binary. They contain MAL IDs and weights, and nothing about users.
-- On the Linode, main picks take about 13 ms for a list of 300 entries, 33 ms for 1,000 and 85 ms for 3,000, and up to twice that when the host is busy. "Not interested" adds about 4 ms, however many anime it has. Requests share one CPU, so 20 at the same moment take 0.25-0.4 s with 300 entries and 0.6-0.8 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk.
+- On the Linode, main picks take about 13 ms for a list of 300 entries, 33 ms for 1,000 and 85 ms for 3,000, and up to twice that when the host is busy. "Not interested" adds about 4 ms, however many anime it has. Requests share one CPU, so 20 at the same moment take 0.25-0.4 s with 300 entries and 0.6-0.8 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk. The first one after a start or a catalogue refresh also finds the similar anime for the New section, which takes about 0.2 s on the owner's PC.
 - Together with the catalogue the app then uses 60-120 MB, about 40 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
 - One command on the owner's PC (8 GB RAM) repeats the training from the dataset and the SQLite catalogue. See [training/README.md](../training/README.md).
 
@@ -188,6 +190,7 @@ The mock-ups are in [design/](design/): open `design/index.html` in a browser to
 |---|---|
 | Model | The aim is the best result `compare.py` can find, not a fixed number. `train.py` refuses to write models below 58% and 43%, measured as in the Models section, because that means something broke. A list scored all 10s has liked anime. |
 | Scoring in Go | Matches the training script's output for made-up lists stored as test fixtures. |
+| New section in Go | Uses the same formula as `training/new_anime.py`. Change both together. |
 | Product rules | One table-driven test per rule. On the owner's three private lists, run locally with `TestPrivateLists` in `server/internal/recommend`, which also prints the picks: no started franchise, no sequel, no explicit title, one entry per franchise. Attack on Titan and One Punch Man can be recommended. |
 | MAL client | Tests against a fake MAL server: spacing, visitor priority, block and recovery, private, missing, empty and 1,000+ entry lists. |
 | Jobs | Tests: resume after a restart, keep old data after a failure. On the Linode: three daily refreshes in a row without help. |
