@@ -21,7 +21,8 @@
 	const notice = $derived.by(() => {
 		if (loading || !saved) return undefined;
 		if (visitor.picksProblem) return message(visitor.picksProblem, saved.username);
-		if (visitor.reloadProblem) return reloadMessage(visitor.reloadProblem, saved.loadedAt);
+		if (visitor.reloadProblem)
+			return reloadMessage(visitor.reloadProblem, saved.loadedAt, visitor.now);
 		return undefined;
 	});
 
@@ -76,7 +77,7 @@
 				<p>Picks get better the more anime you rate on MyAnimeList.</p>
 			{/if}
 			<div class="list-line muted">
-				<span>{saved.username}’s list, loaded {day(saved.loadedAt)}</span>
+				<span>{saved.username}’s list, loaded {day(saved.loadedAt, visitor.now)}</span>
 				<button class="quiet" onclick={() => load(() => void visitor.reload())}>Reload</button>
 				<a class="quiet" href={resolve('/')}>Use another username</a>
 			</div>

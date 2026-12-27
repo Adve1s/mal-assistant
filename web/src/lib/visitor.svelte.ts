@@ -24,8 +24,9 @@ class Visitor {
 	/** Why the saved list couldn't be loaded again. */
 	reloadProblem = $state.raw<Problem>();
 
-	/** The saved list should be loaded again. */
-	#old = $state(false);
+	/** When the visitor last came back, to tell how old the list is. */
+	now = $state(Date.now());
+
 	#reloadFailedAt = 0;
 	#request?: AbortController;
 	/** The list didn't fit in the browser's storage, or that is blocked. */
@@ -43,9 +44,9 @@ class Visitor {
 				this.#use(saved);
 			}
 		}
-		this.#old = !!this.saved && storage.isOld(this.saved);
+		this.now = Date.now();
 		// Otherwise a tab that stays open would keep its old list forever.
-		if (Date.now() - this.#reloadFailedAt >= retryAfter) this.reloadProblem = undefined;
+		if (this.now - this.#reloadFailedAt >= retryAfter) this.reloadProblem = undefined;
 		this.ready = true;
 	}
 
@@ -83,7 +84,7 @@ class Visitor {
 	/** Loads what the picks page still needs. The page calls it after every change. */
 	async show() {
 		if (this.loading || !this.saved) return;
-		if (this.#old && !this.reloadProblem) await this.reload();
+		if (storage.isOld(this.saved, this.now) && !this.reloadProblem) await this.reload();
 		else if (!this.picks && !this.picksProblem) await this.#findPicks(this.#start());
 	}
 
@@ -134,14 +135,14 @@ class Visitor {
 	}
 
 	#keep(username: string, entries: Entry[]) {
-		this.#use({ username, entries, loadedAt: Date.now() });
+		this.now = Date.now();
+		this.#use({ username, entries, loadedAt: this.now });
 		this.#onlyInMemory = !storage.write(this.saved!);
 	}
 
 	/** Replaces the list, and drops everything that was about the previous one. */
 	#use(saved: storage.Saved | undefined) {
 		this.saved = saved;
-		this.#old = false;
 		this.picks = undefined;
 		this.retry();
 	}
