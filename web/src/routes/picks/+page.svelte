@@ -8,7 +8,7 @@
 	// Someone opened this page without a list, or deleted it, perhaps in another tab.
 	$effect(() => {
 		if (visitor.ready && !visitor.saved && !visitor.loading) {
-			void goto(resolve('/'), { replaceState: true });
+			void goto(resolve('/'), { replace: true });
 		}
 	});
 

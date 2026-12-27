@@ -13,11 +13,14 @@ export const keepFor = 30 * 24 * 60 * 60 * 1000; // The privacy policy promises 
 
 // Storage can be full or blocked. The site then works until the tab is closed.
 
-export function write(saved: Saved): void {
+/** Returns whether it worked. */
+export function write(saved: Saved): boolean {
 	try {
 		localStorage.setItem(key, JSON.stringify({ version, ...saved }));
+		return true;
 	} catch {
 		remove(); // Or the previous list would come back later.
+		return false;
 	}
 }
 
@@ -35,6 +38,11 @@ export function read(now = Date.now()): Saved | undefined {
 	}
 	remove();
 	return undefined;
+}
+
+/** Whether event says that another tab deleted what was saved. */
+export function wasRemoved(event: StorageEvent): boolean {
+	return event.newValue === null && (event.key === key || event.key === null);
 }
 
 export function remove(): void {

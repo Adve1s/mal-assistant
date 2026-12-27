@@ -169,6 +169,7 @@ footer p {
 
 /* Messages */
 .notice {
+	overflow-wrap: anywhere; /* It can quote a long username. */
 	padding: 16px 18px;
 	border-radius: 4px;
 	background: var(--paper);

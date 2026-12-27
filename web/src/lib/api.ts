@@ -46,6 +46,13 @@ export function validUsername(username: string): boolean {
 
 /** Asks the server for a list. It never throws, also when signal aborts it. */
 export async function fetchList(username: string, signal: AbortSignal): Promise<ListAnswer> {
+	// Not AbortSignal.any, which Safari only has since 17.4.
+	const request = new AbortController();
+	const abort = () => request.abort();
+	const timer = setTimeout(abort, timeout);
+	signal.addEventListener('abort', abort);
+	if (signal.aborted) abort();
+
 	let response: Response;
 	let body: string;
 	try {
@@ -53,11 +60,14 @@ export async function fetchList(username: string, signal: AbortSignal): Promise<
 			method: 'POST', // Usernames must not be in a URL, because URLs get logged.
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ username }),
-			signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+			signal: request.signal
 		});
 		body = await response.text();
 	} catch {
 		return { problem: { code: 'offline' } };
+	} finally {
+		clearTimeout(timer);
+		signal.removeEventListener('abort', abort);
 	}
 	try {
 		const answer = JSON.parse(body) as { entries?: Entry[]; error?: Problem };

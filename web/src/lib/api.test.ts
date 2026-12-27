@@ -44,6 +44,24 @@ test('reports no connection as offline', async () => {
 	expect(await fetchList('a', signal)).toEqual({ problem: { code: 'offline' } });
 });
 
+test('stops when the visitor leaves and when there is no answer for very long', async () => {
+	vi.useFakeTimers();
+	vi.stubGlobal('fetch', (_: string, options: RequestInit) => {
+		return new Promise((_, reject) => {
+			options.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+		});
+	});
+	const visitor = new AbortController();
+	const left = fetchList('a', visitor.signal);
+	visitor.abort();
+	expect(await left).toEqual({ problem: { code: 'offline' } });
+
+	const silent = fetchList('a', signal);
+	await vi.advanceTimersByTimeAsync(120_000);
+	expect(await silent).toEqual({ problem: { code: 'offline' } });
+	vi.useRealTimers();
+});
+
 test('knows which usernames are valid', () => {
 	for (const name of ['a', 'mossy_kettle', 'A-1', 'a'.repeat(50)]) {
 		expect(validUsername(name), name).toBe(true);

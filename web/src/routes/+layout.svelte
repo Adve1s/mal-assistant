@@ -5,6 +5,7 @@
 	import favicon from '#lib/favicon.svg';
 	import textFont from '#lib/fonts/zen-kaku-gothic-new-400.woff2';
 	import titleFont from '#lib/fonts/dela-gothic-one.woff2';
+	import * as storage from '#lib/storage.ts';
 	import { visitor } from '#lib/visitor.svelte.ts';
 	import type { LayoutProps } from './$types';
 
@@ -14,11 +15,20 @@
 		if (type !== 'enter') return;
 		visitor.restore();
 		// Someone who comes back goes straight to the picks.
-		if (visitor.saved && to?.route.id === '/') void goto(resolve('/picks'), { replaceState: true });
+		if (visitor.saved && to?.route.id === '/') void goto(resolve('/picks'), { replace: true });
 	});
+
+	// Another tab changed the storage. After a deletion, this tab mustn't store a list that it still loads.
+	function onstorage(event: StorageEvent) {
+		if (storage.wasRemoved(event)) visitor.forget();
+		else visitor.restore();
+	}
 </script>
 
-<svelte:window onstorage={() => visitor.restore()} />
+<svelte:window {onstorage} />
+<svelte:document
+	onvisibilitychange={() => document.visibilityState === 'visible' && visitor.restore()}
+/>
 
 <svelte:head>
 	<link rel="icon" href={favicon} />

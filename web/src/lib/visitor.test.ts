@@ -13,7 +13,8 @@ let answer: (a: ListAnswer) => void;
 
 beforeEach(() => {
 	vi.stubGlobal('history', { back });
-	vi.spyOn(storage, 'write').mockReturnValue();
+	vi.spyOn(storage, 'write').mockReturnValue(true);
+	vi.spyOn(storage, 'read').mockReturnValue(undefined);
 	vi.spyOn(storage, 'remove').mockReturnValue();
 	vi.spyOn(api, 'fetchList').mockReturnValue(new Promise((resolve) => (answer = resolve)));
 });
@@ -32,6 +33,19 @@ test('keeps a loaded list', async () => {
 	expect(visitor.saved).toMatchObject({ username: 'mossy_kettle', entries });
 	expect(storage.write).toHaveBeenCalledWith(visitor.saved);
 	expect(visitor.loading).toBe(false);
+});
+
+test('drops a list that is gone from the storage, unless it was never there', async () => {
+	for (const stored of [true, false]) {
+		vi.mocked(storage.write).mockReturnValue(stored);
+		visitor.username = 'mossy_kettle';
+		const done = visitor.load();
+		answer({ entries });
+		await done;
+		visitor.restore();
+		expect(visitor.saved === undefined).toBe(stored);
+		vi.mocked(api.fetchList).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+	}
 });
 
 test('goes back with the reason and the username after a failure', async () => {

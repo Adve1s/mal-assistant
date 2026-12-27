@@ -1,7 +1,6 @@
 import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
 import { defineConfig, globalIgnores } from 'eslint/config';
-import globals from 'globals';
 import ts from 'typescript-eslint';
 
 export default defineConfig(
@@ -12,8 +11,7 @@ export default defineConfig(
 	svelte.configs.prettier,
 	{
 		languageOptions: {
-			parserOptions: { projectService: true },
-			globals: globals.browser
+			parserOptions: { projectService: true }
 		},
 		// TypeScript finds these itself.
 		rules: { 'no-undef': 'off' }

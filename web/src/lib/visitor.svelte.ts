@@ -15,10 +15,15 @@ class Visitor {
 	ready = $state(false);
 
 	#request?: AbortController;
+	/** The list didn't fit in the browser's storage, or that is blocked. */
+	#onlyInMemory = false;
 
-	/** Reads what is stored: at the start, and when another tab changes it. */
+	/**
+	 * Reads what is stored: at the start, when another tab changes it, and when someone comes back
+	 * to the tab, because it can be too old by then.
+	 */
 	restore() {
-		this.saved = storage.read();
+		if (!this.#onlyInMemory) this.saved = storage.read();
 		this.ready = true;
 	}
 
@@ -43,7 +48,7 @@ class Visitor {
 			return;
 		}
 		this.saved = { username, entries: answer.entries, loadedAt: Date.now() };
-		storage.write(this.saved);
+		this.#onlyInMemory = !storage.write(this.saved);
 		this.loading = false;
 		this.username = '';
 	}
@@ -57,6 +62,7 @@ class Visitor {
 	forget() {
 		this.cancel();
 		storage.remove();
+		this.#onlyInMemory = false;
 		this.saved = undefined;
 		this.username = '';
 		this.problem = undefined;
