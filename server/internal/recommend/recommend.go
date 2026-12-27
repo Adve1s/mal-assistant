@@ -5,7 +5,7 @@ import (
 	"cmp"
 	"maps"
 	"slices"
-	"sync"
+	"sync/atomic"
 
 	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
 	"github.com/Adve1s/mal-assistant/server/internal/mal"
@@ -71,21 +71,29 @@ type Pick struct {
 	Shared []int
 }
 
-// Recommender finds picks. Any number of requests can use it at once.
+// Recommender finds picks. Any number of requests can use it at once, after the first call of Use.
 type Recommender struct {
-	model *scoring.Model
-
-	mu   sync.Mutex
-	last *prepared
+	model   *scoring.Model
+	current atomic.Pointer[prepared]
 }
 
 func New(model *scoring.Model) *Recommender {
 	return &Recommender{model: model}
 }
 
-// Recommend finds the picks for one visitor. The first call with another snapshot takes longer.
-func (r *Recommender) Recommend(snapshot *catalogue.Snapshot, request Request) Result {
-	p := r.prepare(snapshot)
+// Use makes later requests pick from snapshot. It takes a while, during which requests still get
+// the previous one.
+func (r *Recommender) Use(snapshot *catalogue.Snapshot) {
+	r.current.Store(prepare(r.model, snapshot))
+}
+
+// Snapshot returns the catalogue that is picked from.
+func (r *Recommender) Snapshot() *catalogue.Snapshot { return r.current.Load().snapshot }
+
+// Recommend finds the picks for one visitor.
+func (r *Recommender) Recommend(request Request) Result {
+	p := r.current.Load()
+	snapshot := p.snapshot
 	scored := r.model.Score(request.Entries)
 	list := readList(snapshot, request)
 	result := Result{New: findNew(p, list, request, scored)}
@@ -101,18 +109,6 @@ func (r *Recommender) Recommend(snapshot *catalogue.Snapshot, request Request) R
 		result.Main = findPersonal(r.model, snapshot, list, request, scored)
 	}
 	return result
-}
-
-// prepare keeps what it made for the last snapshot. Others wait meanwhile, because they
-// would need the same.
-func (r *Recommender) prepare(snapshot *catalogue.Snapshot) *prepared {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.last == nil || r.last.snapshot != snapshot {
-		r.last = nil // Two catalogues in memory are enough.
-		r.last = prepare(r.model, snapshot)
-	}
-	return r.last
 }
 
 // findPersonal picks from the anime the models know. Every pick needs a reason.

@@ -103,12 +103,18 @@ All under `/api/v1`, JSON, usable by a future Android app.
 
 | Endpoint | Does |
 |---|---|
-| `POST /list` | `{username}` → the list as `{id, status, score}` entries. Calls MAL. |
-| `POST /recommendations` | `{entries, notInterested, filters}` → picks, new picks, and which row of the short-list table applied. Never calls MAL. |
-| `GET /genres` | Genres for the filter. |
+| `POST /list` | `{username}` → `{entries}`, each `{id, status, score}` with MAL's statuses and score 0 when there is none. Calls MAL. |
+| `POST /recommendations` | `{entries, notInterested, filters}` → `{level, main, new}`. Never calls MAL. |
+| `GET /genres` | `{genres}`, each `{id, name}`: those that a pick can have. |
+
+- `filters` has `genres` (IDs), `length` (`movie`, `short`, `long`), `popularity` (`well_known`, `lesser_known`, `hidden_gems`) and `hidePlanned`. All are optional, and so is `notInterested` (IDs).
+- `level` is the row of the short-list table: `popular`, `basic` or `personal`. `main` and `new` are `{matching, picks}`, where `matching` counts the picks without the limit of 20 or 10.
+- A pick is `{id, title, englishTitle, picture, type, episodes, year, planned}`. Main picks add the reason as `because` (one or two anime, with titles) and `more` (how many others), new picks as `sharedGenres` (names). Unknown and empty fields are left out. So is an English title that is the same as the title.
+- Repeated anime, unknown fields and unknown values are a `bad_request`. `/list` never returns an anime twice.
 
 - Changing a filter or pressing "Not interested" only calls `/recommendations`, so it costs no MAL request.
-- Errors: `{"error": {"code", "message", "retryAfterSeconds"}}`. Codes: `user_not_found`, `list_private`, `list_empty`, `mal_unavailable`, `busy`, `rate_limited`, `bad_request`.
+- Errors: `{"error": {"code", "message", "retryAfterSeconds"}}`. Codes: `user_not_found`, `list_private`, `list_empty`, `mal_unavailable`, `busy`, `rate_limited`, `bad_request`. `message` is for developers: clients show their own text for each code. `retryAfterSeconds` is only there when waiting helps.
+- Limits per IP address, or per /64 network for IPv6 (*start*): 10 lists at once and then one every 6 seconds; 30 calls of `/recommendations` at once and then one a second.
 - `GET /health`: the process answers. `GET /health/data`: 503 with a reason when the catalogue is over 3 days old or MAL calls have been failing for 6 hours. Having had no reason to call MAL is not a failure.
 
 ### Privacy
@@ -158,7 +164,7 @@ Two models score every candidate: `score = net + 6 × linear`. The linear score 
 | Most popular | 34% | 6% | 35% |
 
 - The model files `model.bin` (18 MB) and `net.bin` (20 MB) are committed and embedded in the binary. They contain MAL IDs and weights, and nothing about users.
-- On the Linode, main picks take about 13 ms for a list of 300 entries, 33 ms for 1,000 and 85 ms for 3,000, and up to twice that when the host is busy. "Not interested" adds about 4 ms, however many anime it has. Requests share one CPU, so 20 at the same moment take 0.25-0.4 s with 300 entries and 0.6-0.8 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk. The first one after a start or a catalogue refresh also finds the similar anime for the New section, which takes about 0.2 s on the owner's PC.
+- On the Linode, main picks take about 13 ms for a list of 300 entries, 33 ms for 1,000 and 85 ms for 3,000, and up to twice that when the host is busy. "Not interested" adds about 4 ms, however many anime it has. Requests share one CPU, so 20 at the same moment take 0.25-0.4 s with 300 entries and 0.6-0.8 s with 1,000. The first request after a start takes 0.1-0.4 s because the model files load from disk. The similar anime for the New section are found before the server starts to listen, and before a refreshed catalogue replaces the old one, so no visitor waits for them. That takes about 0.3 s on the owner's PC, and the log has the time as `recommendations prepared`.
 - Together with the catalogue the app then uses 60-120 MB, about 40 MB of it for scoring. Keep the model files as strings: as slices they would take 38 MB of heap.
 - One command on the owner's PC (8 GB RAM) repeats the training from the dataset and the SQLite catalogue. See [training/README.md](../training/README.md).
 
@@ -194,7 +200,7 @@ The mock-ups are in [design/](design/): open `design/index.html` in a browser to
 | Product rules | One table-driven test per rule. On the owner's three private lists, run locally with `TestPrivateLists` in `server/internal/recommend`, which also prints the picks: no started franchise, no sequel, no explicit title, one entry per franchise. Attack on Titan and One Punch Man can be recommended. |
 | MAL client | Tests against a fake MAL server: spacing, visitor priority, block and recovery, private, missing, empty and 1,000+ entry lists. |
 | Jobs | Tests: resume after a restart, keep old data after a failure. On the Linode: three daily refreshes in a row without help. |
-| Privacy | A test sends a marker username through every success and error path and finds it in no log or database. On the Linode: a POST cut off mid-body over HTTPS leaves no IP or username in Caddy's or the app's log. |
+| Privacy | `TestPrivacy` sends a marker username, anime and IP address through every success and error path and finds them in no log or database. On the Linode: a POST cut off mid-body over HTTPS leaves no IP or username in Caddy's or the app's log. |
 | Load | 20 visitors at once, with 300 entries each, against the fake MAL server on the Linode: at least 15 get picks and the rest a clear message (raise the per-IP limit for the test), `/recommendations` p95 under 300 ms, memory under 200 MB, and `our-players` health checks stay up. |
 | Website | Vitest for storage, expiry, errors and filters. By hand on a phone and a desktop: every message, keyboard use, and Lighthouse accessibility of at least 95. |
 

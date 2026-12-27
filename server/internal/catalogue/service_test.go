@@ -92,7 +92,7 @@ func music(n int) []mal.Anime {
 // that starts and stops. It runs in synctest's fake time.
 func runFor(t *testing.T, client MAL, path string, d time.Duration) *Service {
 	t.Helper()
-	s, err := Open(t.Context(), slog.New(slog.DiscardHandler), client, path)
+	s, err := Open(t.Context(), slog.New(slog.DiscardHandler), client, path, ignore)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,6 +104,8 @@ func runFor(t *testing.T, client MAL, path string, d time.Duration) *Service {
 	}
 	return s
 }
+
+func ignore(*Snapshot) {}
 
 func dbPath(t *testing.T) string {
 	// The odd name checks that the driver doesn't read it as options.
@@ -201,7 +203,7 @@ func TestRefreshFinishesFromStagedPages(t *testing.T) {
 	path := dbPath(t)
 	synctest.Test(t, func(t *testing.T) {
 		f := &fakeMAL{anime: music(600)}
-		s, err := Open(t.Context(), slog.New(slog.DiscardHandler), f, path)
+		s, err := Open(t.Context(), slog.New(slog.DiscardHandler), f, path, ignore)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -552,7 +554,7 @@ func TestHealth(t *testing.T) {
 
 func TestDatabaseErrorsAreReported(t *testing.T) {
 	t.Parallel()
-	if _, err := Open(t.Context(), slog.New(slog.DiscardHandler), &fakeMAL{}, filepath.Join(t.TempDir(), "missing", "a.db")); err == nil {
+	if _, err := Open(t.Context(), slog.New(slog.DiscardHandler), &fakeMAL{}, filepath.Join(t.TempDir(), "missing", "a.db"), ignore); err == nil {
 		t.Error("opened a database in a missing directory")
 	}
 
@@ -560,7 +562,7 @@ func TestDatabaseErrorsAreReported(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		logs := &bytes.Buffer{}
 		f := &fakeMAL{anime: tv(1)}
-		s, err := Open(t.Context(), slog.New(slog.NewJSONHandler(logs, nil)), f, path)
+		s, err := Open(t.Context(), slog.New(slog.NewJSONHandler(logs, nil)), f, path, ignore)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -32,7 +32,7 @@ func realCatalogue(t testing.TB) *catalogue.Snapshot {
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	service, err := catalogue.Open(context.Background(), slog.New(slog.DiscardHandler), nil, path)
+	service, err := catalogue.Open(context.Background(), slog.New(slog.DiscardHandler), nil, path, func(*catalogue.Snapshot) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestPrivateLists(t *testing.T) {
 		// Not the file's name, which has the username.
 		t.Run(fmt.Sprint(i+1), func(t *testing.T) {
 			entries := readPrivateList(t, file)
-			result := recommender.Recommend(snapshot, Request{Entries: entries})
+			result := recommendAll(snapshot, Request{Entries: entries})
 			if result.Level != Personal || len(result.Main.Picks) != maxPicks || len(result.New.Picks) != maxNew {
 				t.Errorf("got %d %s and %d new picks", len(result.Main.Picks), result.Level, len(result.New.Picks))
 			}
@@ -211,6 +211,8 @@ func describe(snapshot *catalogue.Snapshot, place int, p Pick) string {
 
 func BenchmarkRecommend(b *testing.B) {
 	snapshot := realCatalogue(b)
+	recommender := New(model)
+	recommender.Use(snapshot)
 	var known []*catalogue.Anime
 	for _, a := range snapshot.Anime {
 		if slices.Contains(model.Candidates, a.ID) {
@@ -223,7 +225,7 @@ func BenchmarkRecommend(b *testing.B) {
 		for i := range n {
 			entries = append(entries, mal.ListEntry{AnimeID: known[i*among/n].ID, Status: "completed", Score: 5 + i%6})
 		}
-		first := recommender.Recommend(snapshot, Request{Entries: entries})
+		first := recommender.Recommend(Request{Entries: entries})
 		if len(first.Main.Picks) < 3 {
 			b.Fatalf("%d entries: only %d picks", n, len(first.Main.Picks))
 		}
@@ -234,14 +236,14 @@ func BenchmarkRecommend(b *testing.B) {
 			b.Run(fmt.Sprintf("%d/%s", n, name), func(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
-					recommender.Recommend(snapshot, request)
+					recommender.Recommend(request)
 				}
 			})
 		}
 	}
 }
 
-// BenchmarkPrepare measures what the first request after a refresh of the catalogue waits for.
+// BenchmarkPrepare measures what happens after the start and before a refreshed catalogue is used.
 func BenchmarkPrepare(b *testing.B) {
 	snapshot := realCatalogue(b)
 	for b.Loop() {

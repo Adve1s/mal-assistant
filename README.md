@@ -2,7 +2,7 @@
 
 Personal anime recommendations based on your [MyAnimeList](https://myanimelist.net) list.
 
-**Status:** in development. The server keeps a copy of MAL's anime catalogue, but only has health checks and a placeholder page.
+**Status:** in development. The server has the API, described in [docs/SPEC.md](docs/SPEC.md#api), but the website is a placeholder page.
 
 ## Run
 

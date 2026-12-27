@@ -30,10 +30,14 @@ var liked = []mal.ListEntry{
 	{AnimeID: 11061, Status: "completed", Score: 10}, // Hunter x Hunter
 }
 
-var recommender = New(model)
+func recommendAll(snapshot *catalogue.Snapshot, request Request) Result {
+	r := New(model)
+	r.Use(snapshot)
+	return r.Recommend(request)
+}
 
 func recommendMain(snapshot *catalogue.Snapshot, request Request) Section {
-	return recommender.Recommend(snapshot, request).Main
+	return recommendAll(snapshot, request).Main
 }
 
 const unknownID = 1 << 30 // In the made-up catalogue, but not in the models.
