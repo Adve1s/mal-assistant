@@ -18,8 +18,8 @@ const (
 	newSince     = "2025" // As text it comes before 2025-01 and 2025-01-01.
 	minListUsers = 10_000
 
-	ageWeight           = 0.5
-	minAge              = 30 // Days. Younger anime count as this old.
+	ageWeight           = 0.75
+	minAge              = 90 // Days. Younger anime count as this old.
 	scoreWeight         = 0.5
 	tasteWeight         = 0.5
 	notInterestedWeight = 0.25

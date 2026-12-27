@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
 	"github.com/Adve1s/mal-assistant/server/internal/mal"
@@ -129,6 +130,14 @@ func TestNewFavoursRecentAnime(t *testing.T) {
 	}
 }
 
+func TestPopularIgnoresAge(t *testing.T) {
+	want := ids(recommendAll(madeUp(nil), Request{}).Main.Picks)
+	recent := madeUp(func(byID map[int]*catalogue.Anime) { byID[want[len(want)-1]].StartDate = "2026-10-01" })
+	if got := ids(recommendAll(recent, Request{}).Main.Picks); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestPlannedBadgeOnNew(t *testing.T) {
 	entries := []mal.ListEntry{{AnimeID: firstNewID, Status: "plan_to_watch"}}
 	for i, p := range recommendAll(withNew(nil), Request{Entries: entries}).New.Picks {
@@ -209,8 +218,8 @@ func TestListUsersForAge(t *testing.T) {
 		anime = append(anime, &catalogue.Anime{ListUsers: 10_000, StartDate: date})
 	}
 	got := listUsersForAge(anime, madeUp(nil).RefreshedAt)
-	for i, days := range []float64{100, 400, 30, 30, 56, 360} {
-		if want := math.Log(10_000 / math.Sqrt(days)); math.Abs(got[i]-want) > 1e-9 {
+	for i, days := range []float64{100, 400, 90, 90, 90, 360} {
+		if want := math.Log(10_000 / math.Pow(days, 0.75)); math.Abs(got[i]-want) > 1e-9 {
 			t.Errorf("%s: got %v, want %v", anime[i].StartDate, got[i], want)
 		}
 	}
@@ -283,7 +292,7 @@ func TestNothingMatches(t *testing.T) {
 
 // Before the first refresh there is nothing to pick, which must not fail.
 func TestEmptyCatalogue(t *testing.T) {
-	got := recommendAll(catalogue.NewSnapshot(madeUp(nil).RefreshedAt, nil, nil), Request{Entries: liked, NotInterested: []int{1}})
+	got := recommendAll(catalogue.NewSnapshot(time.Time{}, nil, nil), Request{Entries: liked, NotInterested: []int{1}})
 	if len(got.Main.Picks) > 0 || len(got.New.Picks) > 0 {
 		t.Errorf("got %d and %d picks", len(got.Main.Picks), len(got.New.Picks))
 	}

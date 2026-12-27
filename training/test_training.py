@@ -270,8 +270,8 @@ class NewAnime(unittest.TestCase):
         today = date(2026, 12, 27)
         days = [new_anime.days_since(d, today) for d in ("2026-09-18", "2025-11-22", "2026-12-20", "2026-11-27", "2026-11", "2026")]
         self.assertEqual(days, [100, 400, 7, 30, 56, 360])
-        got = new_anime.list_users_for_age(np.full(6, 10_000), np.array(days), 0.5)
-        np.testing.assert_allclose(got, np.log(10_000 / np.sqrt([100, 400, 30, 30, 56, 360])))
+        got = new_anime.list_users_for_age(np.full(6, 10_000), np.array(days), 0.75)
+        np.testing.assert_allclose(got, np.log(10_000 / np.power([100, 400, 90, 90, 90, 360], 0.75)))
 
     def test_taste_compares_with_a_typical_visitor(self):
         # Standardised, the user's scores are 1, 1, -1, -1 and the typical ones 1, -1, 1, -1.
