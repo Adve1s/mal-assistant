@@ -575,3 +575,29 @@ func TestDatabaseErrorsAreReported(t *testing.T) {
 		}
 	})
 }
+
+// Requests must not get a catalogue that hasn't been prepared.
+func TestCatalogueIsPreparedBeforeUse(t *testing.T) {
+	t.Parallel()
+	path := dbPath(t)
+	synctest.Test(t, func(t *testing.T) {
+		var s *Service
+		var sizes []int
+		s, err := Open(t.Context(), slog.New(slog.DiscardHandler), &fakeMAL{anime: music(3)}, path, func(snapshot *Snapshot) {
+			sizes = append(sizes, len(snapshot.Anime))
+			if s != nil && s.Current() == snapshot {
+				t.Error("already in use")
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		s.Run(ctx)
+		if !slices.Equal(sizes, []int{0, 3}) {
+			t.Errorf("prepared catalogues of %v anime, want 0 and 3", sizes)
+		}
+	})
+}

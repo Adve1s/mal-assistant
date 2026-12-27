@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -51,6 +49,7 @@ type pick struct {
 	Type     string `json:"type"`
 	Episodes int    `json:"episodes,omitempty"`
 	Year     int    `json:"year,omitempty"`
+	Airing   bool   `json:"airing"` // Still airing.
 	Planned  bool   `json:"planned"`
 
 	Because      []titles `json:"because,omitempty"`
@@ -126,13 +125,8 @@ func readPicksRequest(body []byte) (recommend.Request, error) {
 		return none, errors.New("There are too many entries.")
 	}
 	var in picksRequest
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields() // A misspelled filter would otherwise do nothing.
-	if decoder.Decode(&in) != nil {
-		return none, errors.New("The body isn't JSON with the right fields.")
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		return none, errors.New("The body has more than one JSON value.")
+	if err := decode(body, &in); err != nil {
+		return none, err
 	}
 
 	request := recommend.Request{
@@ -195,6 +189,7 @@ func newSection(s recommend.Section, genres map[int]string) section {
 			Type:     p.Anime.Type,
 			Episodes: p.Anime.Episodes,
 			Year:     year(p.Anime),
+			Airing:   p.Anime.Status == "currently_airing",
 			Planned:  p.Planned,
 			More:     p.More,
 		}

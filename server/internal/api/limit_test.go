@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -64,6 +65,21 @@ func TestLimiterForgetsAddresses(t *testing.T) {
 		time.Sleep(time.Second)
 		if known() != 0 {
 			t.Error("not forgotten")
+		}
+	})
+}
+
+func TestLimiterMemory(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newLimiter(1, time.Second)
+		for i := range maxVisitors + 10 {
+			from := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, 0, byte(i >> 8), byte(i)}), 32)
+			if l.take(from) > 0 || l.take(from) == 0 {
+				t.Fatalf("visitor %d has the wrong limit", i)
+			}
+		}
+		if len(l.visitors) != maxVisitors {
+			t.Errorf("%d visitors in memory", len(l.visitors))
 		}
 	})
 }

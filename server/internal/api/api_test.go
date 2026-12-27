@@ -50,7 +50,7 @@ func madeUp() *catalogue.Snapshot {
 			Popularity: i + 1, ListUsers: 1_000_000 - 100*i, Score: 7, Genres: []int{1}, RelationsKnown: true})
 	}
 	anime = append(anime,
-		&catalogue.Anime{ID: newID, Title: "Same", EnglishTitle: "Same", Type: "movie", Status: "finished_airing", StartDate: "2025",
+		&catalogue.Anime{ID: newID, Title: "Same", EnglishTitle: "Same", Type: "movie", Status: "currently_airing", StartDate: "2025",
 			Popularity: 20_000, ListUsers: 20_000, Score: 8, Genres: []int{2, 1}, RelationsKnown: true},
 		// Can't be picked, because nobody knows it.
 		&catalogue.Anime{ID: newID + 2, Type: "tv", Status: "finished_airing", StartDate: "2010", Genres: []int{3}, RelationsKnown: true},
@@ -123,6 +123,7 @@ func TestListProblems(t *testing.T) {
 		{"visitor left", good, context.Canceled, 499, "busy", 5},
 		{"no body", "", nil, 400, "bad_request", 0},
 		{"no JSON", "someone", nil, 400, "bad_request", 0},
+		{"unknown field", `{"username":"someone","name":"someone"}`, nil, 400, "bad_request", 0},
 		{"no username", "{}", nil, 400, "bad_request", 0},
 		{"invalid username", `{"username":"@me"}`, nil, 400, "bad_request", 0},
 		{"too large", `{"username":"` + strings.Repeat("a", maxListBody) + `"}`, nil, 413, "bad_request", 0},
@@ -170,13 +171,13 @@ func TestRecommendations(t *testing.T) {
 	because := p["because"].([]any)[0].(map[string]any)
 	if p["title"] != fmt.Sprint("Anime ", id) || p["englishTitle"] != fmt.Sprint("English ", id) ||
 		p["picture"] != "https://mal.test/l.jpg" || p["type"] != "tv" || p["episodes"] != 12.0 || p["year"] != 2015.0 ||
-		p["planned"] != false || because["title"] == "" || because["englishTitle"] == "" || p["more"].(float64) < 1 {
+		p["planned"] != false || p["airing"] != false || because["title"] == "" || because["englishTitle"] == "" || p["more"].(float64) < 1 {
 		t.Errorf("got %v", p)
 	}
 
 	_, picks = section(answer, "new")
 	got, _ := json.Marshal(picks)
-	want := fmt.Sprintf(`[{"id":%d,"planned":true,"sharedGenres":["Drama"],"title":"Same","type":"movie","year":2025}]`, newID)
+	want := fmt.Sprintf(`[{"airing":true,"id":%d,"planned":true,"sharedGenres":["Drama"],"title":"Same","type":"movie","year":2025}]`, newID)
 	if string(got) != want {
 		t.Errorf("new picks = %s, want %s", got, want)
 	}

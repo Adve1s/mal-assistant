@@ -12,6 +12,9 @@ import (
 // promises it. By then every limit has recovered.
 const forgetAfter = 10 * time.Minute
 
+// maxVisitors keeps the memory small when requests come from very many addresses.
+const maxVisitors = 10_000
+
 // limiter gives each visitor a number of requests at once, and one more each time every passes.
 type limiter struct {
 	burst int
@@ -51,6 +54,13 @@ func (l *limiter) take(from netip.Prefix) (wait time.Duration) {
 	now := time.Now()
 	v := l.visitors[from]
 	if v == nil {
+		if len(l.visitors) >= maxVisitors {
+			for address, other := range l.visitors { // A random one, whose limit starts anew.
+				other.forget.Stop()
+				delete(l.visitors, address)
+				break
+			}
+		}
 		v = &visitor{forget: time.AfterFunc(forgetAfter, func() { l.drop(from) })}
 		l.visitors[from] = v
 	} else {

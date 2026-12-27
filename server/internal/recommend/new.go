@@ -40,6 +40,7 @@ type prepared struct {
 	column   []int // The index in scoring.Model.Candidates of each known one.
 	new      group
 	nearest  [][]int   // For each new anime, the most similar known ones.
+	genres   []int     // IDs of those that picks can have.
 	typical  []float64 // The score of each known anime for a typical visitor, standardised.
 }
 
@@ -69,6 +70,7 @@ func prepare(model *scoring.Model, snapshot *catalogue.Snapshot) *prepared {
 		}
 	}
 	p.known, p.new = p.newGroup(known), p.newGroup(unknown)
+	p.genres = p.findGenres()
 	p.typical = p.standardScores(model.Score(typical).Scores)
 
 	for _, n := range p.new.profiles {

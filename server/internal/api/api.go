@@ -2,6 +2,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -132,6 +133,20 @@ func readBody(w http.ResponseWriter, body io.ReadCloser, limit int64) []byte {
 		return nil
 	}
 	return data
+}
+
+// decode reads the one JSON value in body. Its errors are for the client's developer and quote
+// nothing from the body.
+func decode(body []byte, to any) error {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields() // A misspelled filter would otherwise do nothing.
+	if decoder.Decode(to) != nil {
+		return errors.New("The body isn't JSON with the right fields.")
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return errors.New("The body has more than one JSON value.")
+	}
+	return nil
 }
 
 var errHeld = errors.New("the bodies in memory are too large together")

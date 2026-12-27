@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -25,8 +24,8 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var request struct{ Username string }
-	if json.Unmarshal(body, &request) != nil {
-		badRequest("The body must be JSON with a username.").write(w)
+	if err := decode(body, &request); err != nil {
+		badRequest(err.Error()).write(w)
 		return
 	}
 	username := strings.TrimSpace(request.Username)

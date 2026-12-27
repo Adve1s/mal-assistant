@@ -90,9 +90,11 @@ func (r *Recommender) Use(snapshot *catalogue.Snapshot) {
 // Snapshot returns the catalogue that is picked from.
 func (r *Recommender) Snapshot() *catalogue.Snapshot { return r.current.Load().snapshot }
 
-// Genres returns the IDs of the genres that picks can have, in no particular order.
-func (r *Recommender) Genres() []int {
-	p := r.current.Load()
+// Genres returns the IDs of the genres that picks can have, in no particular order. The
+// result must not be changed.
+func (r *Recommender) Genres() []int { return r.current.Load().genres }
+
+func (p *prepared) findGenres() []int {
 	genres := map[int]bool{}
 	for _, a := range slices.Concat(p.known.anime, p.new.anime) {
 		if a.Recommendable {

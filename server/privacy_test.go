@@ -63,6 +63,7 @@ func TestPrivacy(t *testing.T) {
 			req := httptest.NewRequestWithContext(ctx, "POST", "/api/v1/"+path+"?"+privateName, strings.NewReader(body))
 			req.Header.Set("X-Forwarded-For", fmt.Sprintf("%s.%d", privateIP, from))
 			req.Header.Set("User-Agent", privateName)
+			req.RemoteAddr = privateIP + ".250:1234"
 			res := httptest.NewRecorder()
 			server.Handler.ServeHTTP(res, req)
 			return res
