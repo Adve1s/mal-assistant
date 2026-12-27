@@ -321,6 +321,7 @@ func TestFilters(t *testing.T) {
 		{"12 with a season isn't short", Filters{Length: Short}, catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 1, Episodes: 12}}, false},
 		{"12 with a season is medium", Filters{Length: Medium}, catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 1, Episodes: 12}}, true},
 		{"12 with an unknown season is medium", Filters{Length: Medium}, catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 1, UnknownSeasons: 1}}, true},
+		{"12 with two unknown seasons is long", Filters{Length: Long}, catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 2, UnknownSeasons: 2}}, true},
 		{"movie with a season is a movie", Filters{Length: Movie}, catalogue.Anime{Type: "movie", Episodes: 1, Sequels: catalogue.Sequels{Count: 1, Episodes: 12}}, true},
 		{"15 isn't short", Filters{Length: Short}, catalogue.Anime{Type: "tv", Episodes: 15}, false},
 		{"unknown isn't short", Filters{Length: Short}, catalogue.Anime{Type: "tv"}, false},

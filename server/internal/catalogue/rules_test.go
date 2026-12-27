@@ -133,6 +133,7 @@ func TestSequels(t *testing.T) {
 		a.Type, a.Episodes = kind, episodes
 		return a
 	}
+	popular := func(a *Anime) *Anime { a.ListUsers = 1000; return a }
 	explicit := with(2, "ova", 2)
 	explicit.Rating = "rx"
 	announced := with(2, "tv", 0)
@@ -147,12 +148,25 @@ func TestSequels(t *testing.T) {
 	}{
 		{"none", nil, nil, Sequels{}},
 		{"season", toTwo, []*Anime{with(2, "tv", 13)}, Sequels{Count: 1, Episodes: 13}},
-		{"movie", toTwo, []*Anime{with(2, "movie", 0)}, Sequels{Count: 1, Episodes: 1}},
+		{"movie", toTwo, []*Anime{with(2, "movie", 0)}, Sequels{Count: 1, Movies: 1, Episodes: 1}},
+		{"movie in episodes", toTwo, []*Anime{with(2, "movie", 4)}, Sequels{Count: 1, Movies: 1, Episodes: 4}},
 		{"announced season", toTwo, []*Anime{announced}, Sequels{Count: 1, UnknownSeasons: 1, Minimum: true}},
 		{"announced without a type", toTwo, []*Anime{with(2, "unknown", 0)}, Sequels{Count: 1, UnknownSeasons: 1, Minimum: true}},
 		{"music video", toTwo, []*Anime{with(2, "music", 1)}, Sequels{}},
 		{"unknown OVA", toTwo, []*Anime{with(2, "ova", 0)}, Sequels{Count: 1, Episodes: 1, Minimum: true}},
-		{"sequel of the sequel", toTwo, []*Anime{with(2, "tv", 13, Relation{3, "sequel"}), with(3, "movie", 1)}, Sequels{Count: 2, Episodes: 14}},
+		{"sequel of the sequel", toTwo, []*Anime{with(2, "tv", 13, Relation{3, "sequel"}), with(3, "movie", 1)}, Sequels{Count: 2, Movies: 1, Episodes: 14}},
+		{"reached twice", []Relation{{2, "sequel"}, {3, "sequel"}}, []*Anime{with(2, "tv", 12, Relation{4, "sequel"}), with(3, "tv", 12, Relation{4, "sequel"}), with(4, "tv", 12)},
+			Sequels{Count: 3, Episodes: 36}},
+		{"less popular version of a sequel", []Relation{{2, "sequel"}, {3, "sequel"}}, []*Anime{with(2, "tv", 7), popular(with(3, "movie", 1, Relation{2, "alternative_version"}))},
+			Sequels{Count: 1, Movies: 1, Episodes: 1}},
+		{"sequel of a version that doesn't count", []Relation{{2, "sequel"}, {3, "sequel"}},
+			[]*Anime{with(2, "tv", 7, Relation{4, "sequel"}), popular(with(3, "movie", 1, Relation{2, "alternative_version"})), with(4, "tv", 11)},
+			Sequels{Count: 2, Movies: 1, Episodes: 12}},
+		{"other version of the pick", []Relation{{2, "sequel"}, {2, "alternative_version"}}, []*Anime{with(2, "tv", 12)}, Sequels{}},
+		{"popular recap of a sequel", []Relation{{2, "sequel"}, {3, "sequel"}}, []*Anime{with(2, "tv", 12, Relation{3, "summary"}), popular(with(3, "movie", 1))},
+			Sequels{Count: 1, Episodes: 12}},
+		{"recap linked from its side", []Relation{{2, "sequel"}, {3, "sequel"}}, []*Anime{with(2, "tv", 12), with(3, "movie", 1, Relation{2, "full_story"})},
+			Sequels{Count: 1, Episodes: 12}},
 		{"behind a music video", toTwo, []*Anime{with(2, "music", 1, Relation{3, "sequel"}), with(3, "tv", 12)}, Sequels{Count: 1, Episodes: 12}},
 		{"only linked from the other side", nil, []*Anime{with(2, "tv", 13, Relation{1, "prequel"})}, Sequels{Count: 1, Episodes: 13}},
 		{"linked from both sides", toTwo, []*Anime{with(2, "tv", 13, Relation{1, "prequel"})}, Sequels{Count: 1, Episodes: 13}},

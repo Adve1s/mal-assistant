@@ -132,11 +132,14 @@ export function facts(pick: Pick): string {
 }
 
 /** "+ 3 sequels, 49 episodes in total", so that nobody is surprised by them later. */
-export function sequels({ sequels, totalEpisodes, totalIsMinimum }: Pick): string {
+export function sequels({ sequels, sequelMovies, totalEpisodes, totalIsMinimum }: Pick): string {
 	if (!sequels) return '';
-	const count = `+ ${sequels} ${sequels === 1 ? 'sequel' : 'sequels'}`;
-	if (!totalEpisodes) return count;
-	return `${count}, ${totalEpisodes}${totalIsMinimum ? '+' : ''} episodes in total`;
+	const s = sequels === 1 ? '' : 's';
+	if (sequels === sequelMovies) return `+ ${sequels} sequel movie${s}`;
+	const total = totalEpisodes
+		? `, ${totalEpisodes}${totalIsMinimum ? '+' : ''} episodes in total`
+		: '';
+	return `+ ${sequels} sequel${s}${total}`;
 }
 
 /** Why it was picked, in parts of which every second one is a name: "Because you liked ", "A", ... */

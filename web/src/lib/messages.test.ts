@@ -65,7 +65,10 @@ test.each<[Partial<Pick>, string]>([
 		{ episodes: 12, sequels: 1, totalEpisodes: 12, totalIsMinimum: true },
 		'+ 1 sequel, 12+ episodes in total'
 	],
-	[{ type: 'movie', sequels: 1 }, '+ 1 sequel'],
+	[{ sequels: 2 }, '+ 2 sequels'],
+	[{ episodes: 13, sequels: 1, sequelMovies: 1 }, '+ 1 sequel movie'],
+	[{ type: 'movie', sequels: 2, sequelMovies: 2 }, '+ 2 sequel movies'],
+	[{ sequels: 3, sequelMovies: 1, totalEpisodes: 40 }, '+ 3 sequels, 40 episodes in total'],
 	[{ episodes: 12 }, '']
 ])('sums up the sequels of %o', (known, want) => {
 	expect(sequels({ ...pick, ...known })).toBe(want);

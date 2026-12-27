@@ -155,7 +155,7 @@ func TestFirstRun(t *testing.T) {
 			"Score:8.58 Popularity:1 ListUsers:4468964 Type:tv Status:finished_airing Episodes:25 Source:manga " +
 			"Rating:r Genres:[1 8] Studios:[858] RelationsKnown:true " +
 			"Relations:[{AnimeID:2 Type:side_story} {AnimeID:77 Type:prequel}] Franchise:9 Recommendable:true " +
-			"Sequels:{Count:0 Episodes:0 UnknownSeasons:0 Minimum:false}}"
+			"Sequels:{Count:0 Movies:0 Episodes:0 UnknownSeasons:0 Minimum:false}}"
 		if a := fmt.Sprintf("%+v", got.ByID[9]); a != want {
 			t.Errorf("got  %s\nwant %s", a, want)
 		}

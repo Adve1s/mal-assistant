@@ -44,7 +44,8 @@ type Anime struct {
 // Sequels sums up everything that continues an anime, also what hasn't aired yet.
 type Sequels struct {
 	Count    int
-	Episodes int // Of all together, as far as known. A movie is one.
+	Movies   int // How many of them are movies.
+	Episodes int // Of all together, as far as known. A movie usually has one.
 	// UnknownSeasons is how many series there are whose number of episodes is unknown. Episodes
 	// doesn't count them.
 	UnknownSeasons int

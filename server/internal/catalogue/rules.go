@@ -1,6 +1,7 @@
 package catalogue
 
 import (
+	"cmp"
 	"slices"
 	"time"
 )
@@ -33,10 +34,13 @@ func NewSnapshot(refreshedAt time.Time, anime []*Anime, genres map[int]string) *
 	return s
 }
 
-// setSequels follows the sequels of every recommendable anime all the way.
+// setSequels sums up the sequels of every recommendable anime.
 func (s *Snapshot) setSequels() {
 	// MAL has some links on one side only, and relations of anime without a score aren't fetched.
 	next := map[int][]*Anime{}
+	type pair struct{ a, b int }
+	otherVersion := map[pair]bool{}
+	summary := map[pair]bool{} // The first sums up the second.
 	for _, a := range s.Anime {
 		for _, r := range a.Relations {
 			b := s.ByID[r.AnimeID]
@@ -48,6 +52,13 @@ func (s *Snapshot) setSequels() {
 				next[a.ID] = append(next[a.ID], b)
 			case "prequel":
 				next[b.ID] = append(next[b.ID], a)
+			case "alternative_version":
+				otherVersion[pair{a.ID, b.ID}] = true
+				otherVersion[pair{b.ID, a.ID}] = true
+			case "summary":
+				summary[pair{b.ID, a.ID}] = true
+			case "full_story":
+				summary[pair{a.ID, b.ID}] = true
 			}
 		}
 	}
@@ -55,32 +66,42 @@ func (s *Snapshot) setSequels() {
 		if !a.Recommendable {
 			continue
 		}
-		a.Sequels = Sequels{}
+		story := []*Anime{a} // With all its sequels.
 		reached := map[int]bool{a.ID: true}
-		for todo := []*Anime{a}; len(todo) > 0; {
-			from := todo[len(todo)-1]
-			todo = todo[:len(todo)-1]
-			for _, b := range next[from.ID] {
+		for i := 0; i < len(story); i++ {
+			for _, b := range next[story[i].ID] {
 				if !reached[b.ID] {
 					reached[b.ID] = true
-					todo = append(todo, b)
-					a.Sequels.add(b)
+					story = append(story, b)
 				}
 			}
+		}
+		// Of several versions, the most popular one counts.
+		slices.SortStableFunc(story[1:], func(a, b *Anime) int { return cmp.Compare(b.ListUsers, a.ListUsers) })
+		a.Sequels = Sequels{}
+		counted := []*Anime{a}
+		for _, b := range story[1:] {
+			if slices.Contains(videoTypes, b.Type) || explicit(b) ||
+				slices.ContainsFunc(story, func(c *Anime) bool { return summary[pair{b.ID, c.ID}] }) ||
+				slices.ContainsFunc(counted, func(c *Anime) bool { return otherVersion[pair{b.ID, c.ID}] }) {
+				continue
+			}
+			counted = append(counted, b)
+			a.Sequels.add(b)
 		}
 	}
 }
 
 func (s *Sequels) add(a *Anime) {
-	if slices.Contains(videoTypes, a.Type) || explicit(a) {
-		return
-	}
 	s.Count++
+	if a.Type == "movie" {
+		s.Movies++
+	}
 	switch {
-	case a.Type == "movie":
-		s.Episodes++
 	case a.Episodes > 0:
 		s.Episodes += a.Episodes
+	case a.Type == "movie":
+		s.Episodes++
 	case a.Type == "tv" || a.Type == "ona" || a.Type == "unknown": // Often just announced.
 		s.UnknownSeasons++
 		s.Minimum = true

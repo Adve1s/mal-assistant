@@ -190,6 +190,9 @@ func TestRecommendations(t *testing.T) {
 		`{"genres":[3]}`:                0,
 		`{"length":"movie"}`:            1,
 		`{"length":"short"}`:            0,
+		`{"length":"medium"}`:           0,
+		`{"length":"long"}`:             0,
+		`{"length":"very_long"}`:        0,
 		`{"popularity":"hidden_gems"}`:  1,
 		`{"popularity":"well_known"}`:   0,
 		`{"hidePlanned":true}`:          0,
@@ -336,18 +339,23 @@ func TestSequelsInPicks(t *testing.T) {
 	for _, test := range []struct {
 		name  string
 		anime catalogue.Anime
-		want  pick
+		want  string // The end of the JSON.
 	}{
-		{"none", catalogue.Anime{Type: "tv", Episodes: 12}, pick{}},
-		{"known", catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 3, Episodes: 37}}, pick{Sequels: 3, TotalEpisodes: 49}},
-		{"announced", catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 2, Episodes: 1, UnknownSeasons: 1, Minimum: true}}, pick{Sequels: 2, TotalEpisodes: 13, TotalIsMinimum: true}},
-		{"of a movie", catalogue.Anime{Type: "movie", Episodes: 1, Sequels: catalogue.Sequels{Count: 1, Episodes: 12}}, pick{Sequels: 1}},
-		{"of a series of unknown length", catalogue.Anime{Type: "tv", Sequels: catalogue.Sequels{Count: 1, Episodes: 12}}, pick{Sequels: 1}},
+		{"none", catalogue.Anime{Type: "tv", Episodes: 12}, `"planned":false}`},
+		{"known", catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 3, Movies: 1, Episodes: 37}},
+			`"planned":false,"sequels":3,"sequelMovies":1,"totalEpisodes":49}`},
+		{"announced", catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 1, UnknownSeasons: 1, Minimum: true}},
+			`"planned":false,"sequels":1,"totalEpisodes":12,"totalIsMinimum":true}`},
+		{"only movies", catalogue.Anime{Type: "tv", Episodes: 12, Sequels: catalogue.Sequels{Count: 2, Movies: 2, Episodes: 2}},
+			`"planned":false,"sequels":2,"sequelMovies":2}`},
+		{"series after a movie", catalogue.Anime{Type: "movie", Episodes: 1, Sequels: catalogue.Sequels{Count: 1, Episodes: 12}},
+			`"planned":false,"sequels":1,"totalEpisodes":13}`},
+		{"of a series of unknown length", catalogue.Anime{Type: "tv", Sequels: catalogue.Sequels{Count: 1, Episodes: 12}}, `"planned":false,"sequels":1}`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got := newSection(recommend.Section{Picks: []recommend.Pick{{Anime: &test.anime}}}, nil).Picks[0]
-			if got.Sequels != test.want.Sequels || got.TotalEpisodes != test.want.TotalEpisodes || got.TotalIsMinimum != test.want.TotalIsMinimum {
-				t.Errorf("got %+v", got)
+			got, err := json.Marshal(newSection(recommend.Section{Picks: []recommend.Pick{{Anime: &test.anime}}}, nil).Picks[0])
+			if err != nil || !strings.HasSuffix(string(got), test.want) {
+				t.Errorf("got %s, want it to end with %s", got, test.want)
 			}
 		})
 	}
