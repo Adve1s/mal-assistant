@@ -46,24 +46,34 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 | 20+ | Personal picks. |
 
 - With only 5 ratings, liked or not, the models find 50% of what they can and a popularity list 40%. With 10 it is 54% against 39%, with 20 55% against 36%. Measured as in the Models section, but with the rest of each list hidden, so don't compare with the numbers there.
-- With 0-4 entries the popular list and the New section both use the New formula without its taste part, and the New section gives no reasons either. The popular list ranks the candidates in the models, and only those above their average are picks.
+- With 0-4 entries the popular list and the New section both use the New formula without its taste part, and the New section gives no reasons either. The popular list also leaves out the age. It ranks the candidates in the models, and only those above their average are picks.
 - A list with no entries at all gets the `list_empty` message instead.
 
 **New section**
 - Candidates: not a candidate in the models, started on or after 1 January 2025, with a MAL score and at least 10,000 list users (*start*; 490 in the December 2026 catalogue). The models cover only about half of winter 2025 and nothing from spring 2025 on, although the dataset runs to July.
-- Rank by `z(log list users) + 0.5 × z(MAL score) + 0.5 × z(taste)`. `z` is standardised over all candidates above, before the rules on relations and franchises, the visitor's exclusions and filters.
+- Rank by `z(log(list users / age^0.75)) + 0.5 × z(MAL score) + 0.5 × z(taste)`. `z` is standardised over all candidates above, before the rules on relations and franchises, the visitor's exclusions and filters.
+- Age is in days since the start, on the day of the catalogue refresh. Without it, anime from the current season are almost never picked, because they had less time to gather list users. Ages below 90 count as 90, so that all anime of the current season are treated alike and one that has just started, with a score from few votes, gets no extra boost. So fewer of them are picked in the first weeks of a season.
+- Between two refreshes in December 2026, list users grew like age^0.25 for anime older than 3 months. The power is higher than that on purpose, to favour recent anime.
 - Taste says how much more the visitor would like the anime than a typical visitor would. Both get the models' scores for all candidates in the models that have a MAL score, standardised. Taste is the average difference over the 50 of those that are most similar to the new anime. The typical visitor has completed the 30 most popular anime that the models know. Without a typical visitor the New sections of two visitors share more picks.
 - Similarity between two anime is the cosine over genres (weight 0.5, rare genres count more), studios (0.2), source, type and age rating (0.15), and start year (0.1, fading over about 10 years).
 - The reason names up to two genres shared with liked anime. It must not claim that similar users liked it.
-- The taste weight trades accuracy for variety. Measured on anime from 2023 and 2024 treated as new (1,262 users, 10 picks, about ± 1 point) and on the real candidates:
+- Measured on anime from 2023 and 2024 treated as new (1,262 users, 10 picks, hits about ± 1 point) and on the real candidates. Each table changes only one weight. The hits say little about the power of age: those anime are all 2 to 4 years old, while the real candidates are 1 month to 2 years old.
 
 | Taste weight | Hits, all | Hits outside the 500 most popular | Picks shared with the unpersonalised top 10 | Picks shared by two users |
 |---|---|---|---|---|
-| 0 | 53% | 29% | 10 | 10 |
-| 0.25 | 54% | 37% | about 9 | about 9 |
-| 0.5 | 54% | 39% | about 8 | about 7 |
-| 0.75 | 52% | 37% | about 6 | about 5 |
-| 1 | 47% | 34% | about 5 | about 3 |
+| 0 | 50% | 28% | 10 | 10 |
+| 0.25 | 52% | 35% | about 8 | about 7 |
+| 0.5 | 53% | 38% | about 6 | about 5 |
+| 0.75 | 51% | 36% | about 5 | about 4 |
+| 1 | 46% | 33% | about 4 | about 3 |
+
+| Power of age | Hits, all | Hits outside the 500 most popular | Picks from the last 90 days | Users with one of them | Also without the most common one |
+|---|---|---|---|---|---|
+| 0 | 54% | 39% | 0.0 | 2% | 1% |
+| 0.25 | 54% | 39% | 0.2 | 19% | 8% |
+| 0.5 | 53% | 38% | 0.8 | 69% | 42% |
+| 0.75 | 53% | 38% | 1.7 | 97% | 83% |
+| 1 | 53% | 36% | 2.7 | 100% | 98% |
 
 **Filters**
 - Genre: any of the selected ones.

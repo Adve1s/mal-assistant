@@ -5,6 +5,7 @@ import math
 import tempfile
 import unittest
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
@@ -264,6 +265,13 @@ class NewAnime(unittest.TestCase):
     def test_anime_without_a_score_are_no_candidates(self):
         aired = replace(anime(1, start="2025-02"), list_users=20_000)
         self.assertFalse(new_anime.is_candidate(replace(aired, score=0), "2025"))
+
+    def test_older_anime_need_more_list_users(self):
+        today = date(2026, 12, 27)
+        days = [new_anime.days_since(d, today) for d in ("2026-09-18", "2025-11-22", "2026-12-20", "2026-11-27", "2026-11", "2026")]
+        self.assertEqual(days, [100, 400, 7, 30, 56, 360])
+        got = new_anime.list_users_for_age(np.full(6, 10_000), np.array(days), 0.75)
+        np.testing.assert_allclose(got, np.log(10_000 / np.power([100, 400, 90, 90, 90, 360], 0.75)))
 
     def test_taste_compares_with_a_typical_visitor(self):
         # Standardised, the user's scores are 1, 1, -1, -1 and the typical ones 1, -1, 1, -1.

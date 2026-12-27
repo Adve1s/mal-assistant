@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
 	"github.com/Adve1s/mal-assistant/server/internal/mal"
@@ -121,6 +122,22 @@ func TestNewRules(t *testing.T) {
 	}
 }
 
+func TestNewFavoursRecentAnime(t *testing.T) {
+	const recent = firstNewID + allNew - 1 // The least popular.
+	snapshot := withNew(func(byID map[int]*catalogue.Anime) { byID[recent].StartDate = "2026-10-01" })
+	if got := ids(recommendAll(snapshot, Request{}).New.Picks); got[0] != recent {
+		t.Errorf("got %v, want %d first", got, recent)
+	}
+}
+
+func TestPopularIgnoresAge(t *testing.T) {
+	want := ids(recommendAll(madeUp(nil), Request{}).Main.Picks)
+	recent := madeUp(func(byID map[int]*catalogue.Anime) { byID[want[len(want)-1]].StartDate = "2026-10-01" })
+	if got := ids(recommendAll(recent, Request{}).Main.Picks); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestPlannedBadgeOnNew(t *testing.T) {
 	entries := []mal.ListEntry{{AnimeID: firstNewID, Status: "plan_to_watch"}}
 	for i, p := range recommendAll(withNew(nil), Request{Entries: entries}).New.Picks {
@@ -176,7 +193,7 @@ func completed(animeIDs []int) []mal.ListEntry {
 func TestLowerSimilar(t *testing.T) {
 	anime := []*catalogue.Anime{{ID: 1, Genres: []int{1}}, {ID: 2, Genres: []int{1}}, {ID: 3, Genres: []int{2}}, {ID: 4, Genres: []int{2}}}
 	p := &prepared{snapshot: catalogue.NewSnapshot(madeUp(nil).RefreshedAt, anime, nil), rarity: newRarity(anime)}
-	g := p.newGroup(anime)
+	g := p.newGroup(anime, listUsers(anime))
 	for _, test := range []struct {
 		notInterested []int
 		want          []float64
@@ -195,6 +212,20 @@ func TestLowerSimilar(t *testing.T) {
 }
 
 // The same cases as in training/test_training.py.
+func TestListUsersForAge(t *testing.T) {
+	var anime []*catalogue.Anime
+	for _, date := range []string{"2026-09-18", "2025-11-22", "2026-12-20", "2026-11-27", "2026-11", "2026"} {
+		anime = append(anime, &catalogue.Anime{ListUsers: 10_000, StartDate: date})
+	}
+	got := listUsersForAge(anime, madeUp(nil).RefreshedAt)
+	for i, days := range []float64{100, 400, 90, 90, 90, 360} {
+		if want := math.Log(10_000 / math.Pow(days, 0.75)); math.Abs(got[i]-want) > 1e-9 {
+			t.Errorf("%s: got %v, want %v", anime[i].StartDate, got[i], want)
+		}
+	}
+}
+
+// The same cases as in training/test_training.py.
 func TestContentSimilarity(t *testing.T) {
 	anime := []*catalogue.Anime{
 		{ID: 1, Genres: []int{1, 2}, Studios: []int{1}, StartDate: "2020-01"},
@@ -203,7 +234,7 @@ func TestContentSimilarity(t *testing.T) {
 		{ID: 4, Genres: []int{1}, StartDate: "2030-04"},
 	}
 	p := &prepared{rarity: newRarity(anime)}
-	g := p.newGroup(anime)
+	g := p.newGroup(anime, listUsers(anime))
 	common, rare := math.Log(4.0/3), math.Log(4.0/2)
 	partly := 0.5*common/math.Hypot(common, rare) + 0.1/math.E
 	// All have the same source, type and rating, which then count for nothing.
@@ -261,7 +292,7 @@ func TestNothingMatches(t *testing.T) {
 
 // Before the first refresh there is nothing to pick, which must not fail.
 func TestEmptyCatalogue(t *testing.T) {
-	got := recommendAll(catalogue.NewSnapshot(madeUp(nil).RefreshedAt, nil, nil), Request{Entries: liked, NotInterested: []int{1}})
+	got := recommendAll(catalogue.NewSnapshot(time.Time{}, nil, nil), Request{Entries: liked, NotInterested: []int{1}})
 	if len(got.Main.Picks) > 0 || len(got.New.Picks) > 0 {
 		t.Errorf("got %d and %d picks", len(got.Main.Picks), len(got.New.Picks))
 	}
