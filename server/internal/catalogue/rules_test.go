@@ -81,6 +81,7 @@ func TestPreviews(t *testing.T) {
 		{"90 days before", func(series, preview *Anime) { preview.StartDate = "2014-10-12" }, true},
 		{"91 days before", func(series, preview *Anime) { preview.StartDate = "2014-10-11" }, false},
 		{"unknown day", func(series, preview *Anime) { preview.StartDate = "2014-12" }, false},
+		{"series on an unknown day", func(series, preview *Anime) { series.StartDate = "2015-01" }, false},
 		{"two episodes", func(series, preview *Anime) { preview.Episodes = 2 }, false},
 		{"unknown number of episodes", func(series, preview *Anime) { preview.Episodes = 0 }, false},
 		{"movie", func(series, preview *Anime) { preview.Type = "movie" }, false},

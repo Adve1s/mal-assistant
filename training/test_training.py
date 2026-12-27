@@ -74,9 +74,12 @@ class Prepare(unittest.TestCase):
             ({"start_date": "2014-10-11"}, False),
             ({"start_date": "2014-12"}, False),
             ({"episodes": 2}, False),
+            ({"episodes": 0}, False),
             ({"type": "movie"}, False),
             ({"list_users": 500}, False),
             ({"type": "pv", "start_date": "2010"}, True),
+            ({"type": "cm", "start_date": "2010"}, True),
+            ({"type": "music", "start_date": "2010"}, True),
             ({"type": "unknown", "start_date": "2010"}, False),
         ):
             with self.subTest(change):
@@ -85,6 +88,7 @@ class Prepare(unittest.TestCase):
                 self.assertFalse(starts(a, [(1, 2), (2, 3)])[0])
         self.assertFalse(starts([replace(series, episodes=1), preview], [(1, 2)])[0])
         self.assertTrue(starts([replace(series, episodes=0), preview], [(1, 2)])[0])
+        self.assertFalse(starts([replace(series, start_date="2015-01"), preview], [(1, 2)])[0])
 
 
 class Evidence(unittest.TestCase):
