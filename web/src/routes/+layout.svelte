@@ -55,7 +55,7 @@
 			with or endorsed by MyAnimeList.
 		</p>
 		{#if visitor.saved}
-			<button class="quiet" onclick={() => visitor.forget()}>Delete my data</button>
+			<button class="quiet" onclick={() => visitor.forget()}>Clear saved list</button>
 		{/if}
 		<a href={resolve('/privacy')}>Privacy policy</a>
 	</div>
