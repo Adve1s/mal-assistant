@@ -66,19 +66,38 @@ func TestPrivateLists(t *testing.T) {
 		t.Fatal("no lists")
 	}
 	snapshot := realCatalogue(t)
+	var newPicks [][]int // For each list.
 	for i, file := range files {
 		// Not the file's name, which has the username.
 		t.Run(fmt.Sprint(i+1), func(t *testing.T) {
 			entries := readPrivateList(t, file)
-			result := Recommend(model, snapshot, Request{Entries: entries})
-			if len(result.Picks) != maxPicks {
-				t.Errorf("got %d picks", len(result.Picks))
+			result := recommender.Recommend(snapshot, Request{Entries: entries})
+			if result.Level != Personal || len(result.Main.Picks) != maxPicks || len(result.New.Picks) != maxNew {
+				t.Errorf("got %d %s and %d new picks", len(result.Main.Picks), result.Level, len(result.New.Picks))
 			}
-			checkRules(t, snapshot, entries, result.Picks)
-			t.Logf("%d entries, %d matching", len(entries), result.Matching)
-			for i, p := range result.Picks {
-				t.Log(describe(i+1, p))
+			for name, section := range map[string]Section{"main": result.Main, "new": result.New} {
+				checkRules(t, snapshot, entries, section.Picks)
+				t.Logf("%s: %d entries, %d matching", name, len(entries), section.Matching)
+				for i, p := range section.Picks {
+					if len(p.Because) == 0 && len(p.Shared) == 0 {
+						t.Errorf("%s has no reason", p.Anime.Title)
+					}
+					t.Log(describe(snapshot, i+1, p))
+				}
 			}
+			for i, other := range newPicks {
+				shared := 0
+				for _, id := range ids(result.New.Picks) {
+					if slices.Contains(other, id) {
+						shared++
+					}
+				}
+				t.Logf("%d new picks shared with list %d", shared, i+1)
+				if shared > maxNew*7/10 {
+					t.Error("the new picks don't clearly differ")
+				}
+			}
+			newPicks = append(newPicks, ids(result.New.Picks))
 		})
 	}
 }
@@ -162,9 +181,6 @@ func checkRules(t *testing.T, snapshot *catalogue.Snapshot, entries []mal.ListEn
 			}
 		}
 		follow(a)
-		if len(p.Because) == 0 {
-			t.Errorf("%s has no reason", a.Title)
-		}
 	}
 }
 
@@ -175,10 +191,13 @@ func title(a *catalogue.Anime) string {
 	return a.Title
 }
 
-func describe(place int, p Pick) string {
+func describe(snapshot *catalogue.Snapshot, place int, p Pick) string {
 	var because []string
 	for _, a := range p.Because {
 		because = append(because, title(a))
+	}
+	for _, id := range p.Shared {
+		because = append(because, snapshot.Genres[id])
 	}
 	text := fmt.Sprintf("%d. %s (%s %.4s, #%d): %s", place, title(p.Anime), p.Anime.Type, p.Anime.StartDate, p.Anime.Popularity, strings.Join(because, " | "))
 	if p.More > 0 {
@@ -204,21 +223,29 @@ func BenchmarkRecommend(b *testing.B) {
 		for i := range n {
 			entries = append(entries, mal.ListEntry{AnimeID: known[i*among/n].ID, Status: "completed", Score: 5 + i%6})
 		}
-		first := Recommend(model, snapshot, Request{Entries: entries})
-		if len(first.Picks) < 3 {
-			b.Fatalf("%d entries: only %d picks", n, len(first.Picks))
+		first := recommender.Recommend(snapshot, Request{Entries: entries})
+		if len(first.Main.Picks) < 3 {
+			b.Fatalf("%d entries: only %d picks", n, len(first.Main.Picks))
 		}
 		for name, request := range map[string]Request{
 			"plain":          {Entries: entries},
-			"not_interested": {Entries: entries, NotInterested: ids(first.Picks[:3])},
+			"not_interested": {Entries: entries, NotInterested: ids(first.Main.Picks[:3])},
 		} {
 			b.Run(fmt.Sprintf("%d/%s", n, name), func(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
-					Recommend(model, snapshot, request)
+					recommender.Recommend(snapshot, request)
 				}
 			})
 		}
+	}
+}
+
+// BenchmarkPrepare measures what the first request after a refresh of the catalogue waits for.
+func BenchmarkPrepare(b *testing.B) {
+	snapshot := realCatalogue(b)
+	for b.Loop() {
+		prepare(model, snapshot)
 	}
 }
 

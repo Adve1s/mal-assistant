@@ -19,14 +19,21 @@ var model = func() *scoring.Model {
 	return m
 }()
 
-// liked is a list of well-known anime, so there are plenty of picks with reasons.
+// liked is a list of well-known anime, so there are plenty of picks with reasons. Five are
+// liked, which is enough for personal picks.
 var liked = []mal.ListEntry{
-	{AnimeID: 16498, Status: "completed", Score: 9},  // Attack on Titan
+	{AnimeID: 16498, Status: "completed", Score: 10}, // Attack on Titan
 	{AnimeID: 1535, Status: "completed", Score: 10},  // Death Note
 	{AnimeID: 5114, Status: "completed", Score: 10},  // Fullmetal Alchemist: Brotherhood
-	{AnimeID: 9253, Status: "completed", Score: 9},   // Steins;Gate
+	{AnimeID: 9253, Status: "completed", Score: 10},  // Steins;Gate
 	{AnimeID: 30276, Status: "completed", Score: 8},  // One Punch Man
 	{AnimeID: 11061, Status: "completed", Score: 10}, // Hunter x Hunter
+}
+
+var recommender = New(model)
+
+func recommendMain(snapshot *catalogue.Snapshot, request Request) Section {
+	return recommender.Recommend(snapshot, request).Main
 }
 
 const unknownID = 1 << 30 // In the made-up catalogue, but not in the models.
@@ -38,7 +45,7 @@ func madeUp(change func(byID map[int]*catalogue.Anime)) *catalogue.Snapshot {
 	byID := map[int]*catalogue.Anime{}
 	for i, id := range append(slices.Clone(model.Candidates), unknownID) {
 		a := &catalogue.Anime{ID: id, Type: "tv", Status: "finished_airing", StartDate: "2015", Episodes: 12,
-			Popularity: i + 1, Genres: []int{1}, RelationsKnown: true}
+			Popularity: i + 1, ListUsers: 1_000_000 - 100*i, Score: 7, Genres: []int{1}, RelationsKnown: true}
 		anime = append(anime, a)
 		byID[id] = a
 	}
@@ -58,7 +65,7 @@ func ids(picks []Pick) []int {
 
 // Each case breaks a rule for the best pick, which must then be gone without changing the others.
 func TestRules(t *testing.T) {
-	before := Recommend(model, madeUp(nil), Request{Entries: liked})
+	before := recommendMain(madeUp(nil), Request{Entries: liked})
 	if len(before.Picks) != maxPicks || before.Matching <= maxPicks {
 		t.Fatalf("got %d picks of %d", len(before.Picks), before.Matching)
 	}
@@ -110,7 +117,7 @@ func TestRules(t *testing.T) {
 		{name: "filtered", change: func(byID map[int]*catalogue.Anime) { byID[first].Genres = []int{2} }, filters: Filters{Genres: []int{1}}, gone: first},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			after := Recommend(model, madeUp(test.change), Request{Entries: append(slices.Clone(liked), test.entries...), Filters: test.filters})
+			after := recommendMain(madeUp(test.change), Request{Entries: append(slices.Clone(liked), test.entries...), Filters: test.filters})
 			want := slices.DeleteFunc(ids(before.Picks), func(id int) bool { return id == test.gone })
 			got := ids(after.Picks)
 			if len(got) != maxPicks || !slices.Equal(got[:len(want)], want) {
@@ -121,9 +128,9 @@ func TestRules(t *testing.T) {
 }
 
 func TestPlannedBadge(t *testing.T) {
-	first := Recommend(model, madeUp(nil), Request{Entries: liked}).Picks[0].Anime.ID
+	first := recommendMain(madeUp(nil), Request{Entries: liked}).Picks[0].Anime.ID
 	entries := append(slices.Clone(liked), mal.ListEntry{AnimeID: first, Status: "plan_to_watch"})
-	for i, p := range Recommend(model, madeUp(nil), Request{Entries: entries}).Picks {
+	for i, p := range recommendMain(madeUp(nil), Request{Entries: entries}).Picks {
 		if p.Planned != (i == 0) {
 			t.Errorf("place %d: planned = %v", i+1, p.Planned)
 		}
@@ -132,7 +139,7 @@ func TestPlannedBadge(t *testing.T) {
 
 func TestNotInterested(t *testing.T) {
 	snapshot := madeUp(nil)
-	before := Recommend(model, snapshot, Request{Entries: liked})
+	before := recommendMain(snapshot, Request{Entries: liked})
 	first := before.Picks[0].Anime.ID
 
 	// A second anime of the franchise, which would be a pick without the first.
@@ -140,7 +147,7 @@ func TestNotInterested(t *testing.T) {
 	related := madeUp(func(byID map[int]*catalogue.Anime) {
 		byID[sibling].Relations = []catalogue.Relation{{AnimeID: first, Type: "sequel"}}
 	})
-	after := ids(Recommend(model, related, Request{Entries: liked, NotInterested: []int{first}}).Picks)
+	after := ids(recommendMain(related, Request{Entries: liked, NotInterested: []int{first}}).Picks)
 	if slices.Contains(after, first) || slices.Contains(after, sibling) {
 		t.Error("the franchise is still there")
 	}
@@ -160,7 +167,7 @@ func TestNotInterested(t *testing.T) {
 		return scores[i]
 	}
 	slices.SortFunc(want, func(a, b int) int { return cmp.Compare(score(b), score(a)) })
-	if got := ids(Recommend(model, snapshot, Request{Entries: liked, NotInterested: []int{first}}).Picks); !slices.Equal(got, want[:maxPicks]) {
+	if got := ids(recommendMain(snapshot, Request{Entries: liked, NotInterested: []int{first}}).Picks); !slices.Equal(got, want[:maxPicks]) {
 		t.Errorf("got  %v\nwant %v", got, want[:maxPicks])
 	}
 
@@ -168,7 +175,7 @@ func TestNotInterested(t *testing.T) {
 	withUnknown := madeUp(func(byID map[int]*catalogue.Anime) {
 		byID[first].Relations = []catalogue.Relation{{AnimeID: unknownID, Type: "sequel"}}
 	})
-	got := ids(Recommend(model, withUnknown, Request{Entries: liked, NotInterested: []int{unknownID}}).Picks)
+	got := ids(recommendMain(withUnknown, Request{Entries: liked, NotInterested: []int{unknownID}}).Picks)
 	if !slices.Equal(got[:maxPicks-1], ids(before.Picks)[1:]) {
 		t.Errorf("got  %v\nwant %v without the first", got, ids(before.Picks))
 	}
@@ -177,9 +184,9 @@ func TestNotInterested(t *testing.T) {
 // "Not interested" changes the order, but never which others can be picks.
 func TestNotInterestedHidesNothingElse(t *testing.T) {
 	snapshot := madeUp(nil)
-	before := Recommend(model, snapshot, Request{Entries: liked})
+	before := recommendMain(snapshot, Request{Entries: liked})
 	for _, p := range before.Picks[:3] {
-		if got := Recommend(model, snapshot, Request{Entries: liked, NotInterested: []int{p.Anime.ID}}).Matching; got != before.Matching-1 {
+		if got := recommendMain(snapshot, Request{Entries: liked, NotInterested: []int{p.Anime.ID}}).Matching; got != before.Matching-1 {
 			t.Errorf("without %d: %d match, want %d", p.Anime.ID, got, before.Matching-1)
 		}
 	}
@@ -191,7 +198,7 @@ func TestReasons(t *testing.T) {
 		byID[liked[0].AnimeID].Relations = []catalogue.Relation{{AnimeID: liked[1].AnimeID, Type: "sequel"}}
 	})
 	both := 0
-	for _, p := range Recommend(model, snapshot, Request{Entries: liked}).Picks {
+	for _, p := range recommendMain(snapshot, Request{Entries: liked}).Picks {
 		if len(p.Because) == 0 || len(p.Because) > 2 || len(p.Because)+p.More > len(liked) {
 			t.Errorf("anime %d has %d reasons and %d more", p.Anime.ID, len(p.Because), p.More)
 		}
@@ -242,7 +249,7 @@ func TestExplain(t *testing.T) {
 // Without a limit there are Matching picks, all above the average score and each with a reason.
 func TestFewMatches(t *testing.T) {
 	const rare = 2
-	all := Recommend(model, madeUp(nil), Request{Entries: liked})
+	all := recommendMain(madeUp(nil), Request{Entries: liked})
 	scores := model.Score(liked).Scores
 	average := mean(scores)
 	above, below := all.Picks[5].Anime.ID, 0
@@ -252,7 +259,7 @@ func TestFewMatches(t *testing.T) {
 			break
 		}
 	}
-	got := Recommend(model, madeUp(func(byID map[int]*catalogue.Anime) {
+	got := recommendMain(madeUp(func(byID map[int]*catalogue.Anime) {
 		byID[above].Genres = []int{1, rare}
 		byID[below].Genres = []int{1, rare}
 	}), Request{Entries: liked, Filters: Filters{Genres: []int{rare}}})
@@ -261,17 +268,23 @@ func TestFewMatches(t *testing.T) {
 	}
 }
 
-func TestNothingLiked(t *testing.T) {
-	for name, entries := range map[string][]mal.ListEntry{
-		"empty":       nil,
-		"all planned": {{AnimeID: 1535, Status: "plan_to_watch"}},
-		"unknown":     {{AnimeID: -1, Status: "completed", Score: 10}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := Recommend(model, madeUp(nil), Request{Entries: entries}); len(got.Picks) != 0 || got.Matching != 0 {
-				t.Errorf("got %d picks of %d", len(got.Picks), got.Matching)
-			}
-		})
+// Without the 5 liked anime that personal picks need, everyone gets the most popular ones.
+func TestPopular(t *testing.T) {
+	snapshot := madeUp(nil)
+	all := recommendMain(snapshot, Request{})
+	if want := model.Candidates[:maxPicks]; !slices.Equal(ids(all.Picks), want) { // madeUp gives the first ones the most list users.
+		t.Errorf("got  %v\nwant %v", ids(all.Picks), want)
+	}
+	if all.Matching <= maxPicks || all.Matching >= len(model.Candidates) {
+		t.Errorf("%d of %d are better than average", all.Matching, len(model.Candidates))
+	}
+	first, second, third := all.Picks[0].Anime.ID, all.Picks[1].Anime.ID, all.Picks[2].Anime.ID
+	got := recommendMain(snapshot, Request{
+		Entries:       []mal.ListEntry{{AnimeID: first, Status: "dropped"}, {AnimeID: third, Status: "plan_to_watch"}},
+		NotInterested: []int{second},
+	})
+	if got.Picks[0].Anime.ID != third || !got.Picks[0].Planned || got.Matching != all.Matching-2 {
+		t.Errorf("got %v of %d", ids(got.Picks), got.Matching)
 	}
 }
 
@@ -331,7 +344,7 @@ func TestMatchingCountsOnlyPicksWithReasons(t *testing.T) {
 			want++
 		}
 	}
-	if got := Recommend(model, madeUp(nil), Request{Entries: liked}).Matching; got != want || want == above {
+	if got := recommendMain(madeUp(nil), Request{Entries: liked}).Matching; got != want || want == above {
 		t.Errorf("got %d, want %d of %d", got, want, above)
 	}
 }

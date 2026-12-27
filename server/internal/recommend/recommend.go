@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"sync"
 
 	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
 	"github.com/Adve1s/mal-assistant/server/internal/mal"
@@ -13,8 +14,14 @@ import (
 
 const (
 	maxPicks          = 20
+	maxNew            = 10
 	notInterestedCost = 4 // Subtracted from the score x the average similarity to anime not interested in.
 	namedReasons      = 2
+	namedGenres       = 2
+
+	// How many liked anime a list needs.
+	enoughForPicks = 5
+	enoughForGood  = 20
 
 	// With this many liked anime, in practice every candidate has a reason. Checking them all
 	// would then only take time: about as much as everything else together.
@@ -29,8 +36,24 @@ type Request struct {
 	Filters       Filters
 }
 
-// Result has the best picks, the best first.
+// Result has the picks for both tabs.
 type Result struct {
+	Level Level
+	Main  Section
+	New   Section // Recent anime that the models don't cover.
+}
+
+// Level says how personal the picks are. It depends on how many liked anime the models know.
+type Level string
+
+const (
+	Popular  Level = "popular"  // Not personal and without reasons.
+	Basic    Level = "basic"    // Personal, but more ratings improve it.
+	Personal Level = "personal" // Personal.
+)
+
+// Section has the best picks, the best first.
+type Section struct {
 	Picks    []Pick
 	Matching int // How many picks there would be without a limit.
 }
@@ -40,34 +63,123 @@ type Pick struct {
 	Anime   *catalogue.Anime
 	Planned bool // It is on the visitor's plan-to-watch list.
 	// Because has the one or two liked anime that did most for the pick, and More counts the others.
+	// Only personal main picks have them.
 	Because []*catalogue.Anime
 	More    int
+	// Shared has up to two genres that liked anime have too. Only new picks have them, and
+	// only when enough is liked for personal picks.
+	Shared []int
 }
 
-// Recommend picks from the anime the models know. Without any liked anime it finds nothing,
-// because every pick needs a reason.
-func Recommend(model *scoring.Model, snapshot *catalogue.Snapshot, request Request) Result {
-	scored := model.Score(request.Entries)
-	if len(scored.Liked) == 0 {
-		return Result{}
-	}
+// Recommender finds picks. Any number of requests can use it at once.
+type Recommender struct {
+	model *scoring.Model
+
+	mu   sync.Mutex
+	last *prepared
+}
+
+func New(model *scoring.Model) *Recommender {
+	return &Recommender{model: model}
+}
+
+// Recommend finds the picks for one visitor. The first call with another snapshot takes longer.
+func (r *Recommender) Recommend(snapshot *catalogue.Snapshot, request Request) Result {
+	p := r.prepare(snapshot)
+	scored := r.model.Score(request.Entries)
 	list := readList(snapshot, request)
-	candidates := findCandidates(model, snapshot, list, request, scored.Scores)
+	result := Result{New: findNew(p, list, request, scored)}
+	switch liked := len(scored.Liked); {
+	case liked < enoughForPicks:
+		result.Level = Popular
+		result.Main = findPopular(p, list, request)
+	case liked < enoughForGood:
+		result.Level = Basic
+		result.Main = findPersonal(r.model, snapshot, list, request, scored)
+	default:
+		result.Level = Personal
+		result.Main = findPersonal(r.model, snapshot, list, request, scored)
+	}
+	return result
+}
+
+// prepare keeps what it made for the last snapshot. Others wait meanwhile, because they
+// would need the same.
+func (r *Recommender) prepare(snapshot *catalogue.Snapshot) *prepared {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.last == nil || r.last.snapshot != snapshot {
+		r.last = nil // Two catalogues in memory are enough.
+		r.last = prepare(r.model, snapshot)
+	}
+	return r.last
+}
+
+// findPersonal picks from the anime the models know. Every pick needs a reason.
+func findPersonal(model *scoring.Model, snapshot *catalogue.Snapshot, list list, request Request, scored *scoring.Result) Section {
+	adjusted := slices.Clone(scored.Scores)
+	addScaled(adjusted, model.Similarity(request.NotInterested), -notInterestedCost)
+	average := mean(scored.Scores)
+	anime := make([]*catalogue.Anime, len(model.Candidates))
+	for i, id := range model.Candidates {
+		// The average is compared with the score before "Not interested", which also raises the
+		// scores of very different anime. Otherwise hiding one anime could bring in others.
+		if scored.Scores[i] > average {
+			anime[i] = snapshot.ByID[id]
+		}
+	}
+	candidates := list.best(anime, adjusted, request.Filters)
 	if len(scored.Liked) < enoughLiked {
 		candidates = scored.WithReason(candidates)
 	}
-	result := Result{Matching: len(candidates)}
+	section := Section{Matching: len(candidates)}
 	candidates = candidates[:min(maxPicks, len(candidates))]
 	for i, reasons := range scored.Reasons(candidates) {
 		because, more := explain(snapshot, reasons)
 		if len(because) == 0 { // Very rare here.
-			result.Matching--
+			section.Matching--
 			continue
 		}
-		a := snapshot.ByID[model.Candidates[candidates[i]]]
-		result.Picks = append(result.Picks, Pick{Anime: a, Planned: list.planned[a.ID], Because: because, More: more})
+		a := anime[candidates[i]]
+		section.Picks = append(section.Picks, Pick{Anime: a, Planned: list.planned[a.ID], Because: because, More: more})
 	}
-	return result
+	return section
+}
+
+// findPopular picks popular, well-rated anime from those the models know.
+func findPopular(p *prepared, list list, request Request) Section {
+	scores := slices.Clone(p.known.base)
+	p.lowerSimilar(scores, p.known, request.NotInterested)
+	anime := slices.Clone(p.known.anime)
+	for i, base := range p.known.base {
+		if base <= 0 { // Below average, as in findPersonal.
+			anime[i] = nil
+		}
+	}
+	candidates := list.best(anime, scores, request.Filters)
+	section := Section{Matching: len(candidates)}
+	for _, i := range candidates[:min(maxPicks, len(candidates))] {
+		section.Picks = append(section.Picks, Pick{Anime: anime[i], Planned: list.planned[anime[i].ID]})
+	}
+	return section
+}
+
+// findNew picks from recent anime that the models don't cover.
+func findNew(p *prepared, list list, request Request, scored *scoring.Result) Section {
+	scores := slices.Clone(p.new.base)
+	var genres map[int]int // How many liked anime have each.
+	if len(scored.Liked) >= enoughForPicks {
+		addScaled(scores, standardise(p.taste(scored.Scores)), tasteWeight)
+		genres = p.countGenres(scored.Liked)
+	}
+	p.lowerSimilar(scores, p.new, request.NotInterested)
+	candidates := list.best(p.new.anime, scores, request.Filters)
+	section := Section{Matching: len(candidates)}
+	for _, i := range candidates[:min(maxNew, len(candidates))] {
+		a := p.new.anime[i]
+		section.Picks = append(section.Picks, Pick{Anime: a, Planned: list.planned[a.ID], Shared: p.sharedGenres(a, genres)})
+	}
+	return section
 }
 
 // list is what the rules need to know about a visitor's choices.
@@ -98,33 +210,24 @@ func readList(snapshot *catalogue.Snapshot, request Request) list {
 	return l
 }
 
-// findCandidates returns the best anime of each franchise that has one the rules and filters
-// allow, the highest score first, as indexes in scoring.Model.Candidates.
-func findCandidates(model *scoring.Model, snapshot *catalogue.Snapshot, list list, request Request, scores []float64) []int {
-	average := mean(scores)
-	adjusted := slices.Clone(scores)
-	for i, similarity := range model.Similarity(request.NotInterested) {
-		adjusted[i] -= notInterestedCost * similarity
-	}
-
-	best := map[int]int{} // Candidate by franchise.
-	for i, id := range model.Candidates {
-		a := snapshot.ByID[id]
+// best returns the best anime of each franchise that has one the rules and filters allow, the
+// highest score first, as indexes. Some of the anime can be nil.
+func (l list) best(anime []*catalogue.Anime, scores []float64, filters Filters) []int {
+	best := map[int]int{} // Index by franchise.
+	for i, a := range anime {
 		// The rules are checked again because the catalogue can be newer than the models.
-		// The average is compared with the score before "Not interested", which also raises the
-		// scores of very different anime. Otherwise hiding one anime could bring in others.
-		if a == nil || !a.Recommendable || scores[i] <= average ||
-			list.hiddenFranchises[a.Franchise] ||
-			request.Filters.HidePlanned && list.plannedFranchises[a.Franchise] ||
-			!request.Filters.match(a) {
+		if a == nil || !a.Recommendable ||
+			l.hiddenFranchises[a.Franchise] ||
+			filters.HidePlanned && l.plannedFranchises[a.Franchise] ||
+			!filters.match(a) {
 			continue
 		}
-		if other, ok := best[a.Franchise]; !ok || adjusted[i] > adjusted[other] {
+		if other, ok := best[a.Franchise]; !ok || scores[i] > scores[other] {
 			best[a.Franchise] = i
 		}
 	}
 	return slices.SortedFunc(maps.Values(best), func(a, b int) int {
-		return cmp.Or(cmp.Compare(adjusted[b], adjusted[a]), cmp.Compare(a, b))
+		return cmp.Or(cmp.Compare(scores[b], scores[a]), cmp.Compare(a, b))
 	})
 }
 
