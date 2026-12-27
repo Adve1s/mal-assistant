@@ -35,6 +35,8 @@ class Visitor {
 	 * they are from before the last change.
 	 */
 	picks = $state.raw<Picks>();
+	/** What the picks are for. After a change, saved is another object. */
+	picksFor = $state.raw<storage.Saved>();
 	/** Why there are no picks for the saved list, or why they couldn't be updated. */
 	picksProblem = $state.raw<Problem>();
 	/** Why the saved list couldn't be loaded again. */
@@ -49,8 +51,6 @@ class Visitor {
 
 	#reloadFailedAt = 0;
 	#request?: AbortController;
-	/** What the picks are for. After a change, saved is another object. */
-	#picksFor?: storage.Saved;
 	/** What picks are being looked for. */
 	#finding?: storage.Saved;
 	/** The list didn't fit in the browser's storage, or that is blocked. */
@@ -108,7 +108,8 @@ class Visitor {
 	async show() {
 		if (this.loading || !this.saved) return;
 		if (storage.isOld(this.saved, this.now) && !this.reloadProblem) await this.reload();
-		else if (![this.#picksFor, this.#finding].includes(this.saved) && !this.picksProblem) {
+		// The problem comes first, so that the page's effect always depends on it and retry works.
+		else if (!this.picksProblem && ![this.picksFor, this.#finding].includes(this.saved)) {
 			await this.#findPicks(this.#start(this.picks !== undefined));
 		}
 	}
@@ -210,6 +211,7 @@ class Visitor {
 	#use(saved: storage.Saved | undefined) {
 		this.saved = saved;
 		this.picks = undefined;
+		this.picksFor = undefined;
 		this.retry();
 	}
 
@@ -228,7 +230,7 @@ class Visitor {
 	/** Finds the picks if there are none for the last change yet, and ends the loading. */
 	async #findPicks(request: AbortController) {
 		const saved = this.saved;
-		if (saved && this.#picksFor !== saved) {
+		if (saved && this.picksFor !== saved) {
 			this.#finding = saved;
 			const answer = await fetchPicks(saved, request.signal);
 			if (request.signal.aborted) return;
@@ -236,7 +238,7 @@ class Visitor {
 			if (this.saved === saved) {
 				if ('picks' in answer) {
 					this.picks = answer.picks;
-					this.#picksFor = saved;
+					this.picksFor = saved;
 				} else this.picksProblem = answer.problem;
 			}
 		}

@@ -29,13 +29,21 @@
 	let dialog = $state<{ open: () => void }>();
 	let filterButton = $state<HTMLElement>();
 	/** The anime that was just hidden, for as long as it can be undone. */
-	let undoable = $state.raw<Pick>();
+	let lastHidden = $state.raw<Pick>();
 
 	const { saved, picks, loading } = $derived(visitor);
 	const popular = $derived(picks?.level === 'popular');
+	// It can also be brought back in the filters or another tab.
+	const undoable = $derived(
+		lastHidden && saved?.notInterested.includes(lastHidden.id) ? lastHidden : undefined
+	);
 	const active = $derived(saved ? activeFilters(saved.filters) : []);
+	// Those of the picks on screen, which can still be from before the last change.
+	const filtered = $derived(
+		visitor.picksFor !== undefined && activeFilters(visitor.picksFor.filters).length > 0
+	);
 	const noMatches = $derived(
-		active.length > 0 && picks && !picks.main.picks.length && !picks.new.picks.length
+		filtered && picks && !picks.main.picks.length && !picks.new.picks.length
 	);
 	const heading = $derived.by(() => {
 		if (loading) return 'Finding your picks';
@@ -50,7 +58,7 @@
 	const tabNote = $derived.by(() => {
 		if (!picks) return '';
 		const count = picks[tab].picks.length;
-		if (active.length && picks[tab].matching < limits[tab]) return narrow(count);
+		if (filtered && picks[tab].matching < limits[tab]) return narrow(count);
 		if (!count) return 'There’s nothing here that you haven’t started yet.';
 		if (tab === 'new' && !popular)
 			return 'These are too new to have many ratings, so they’re matched on genre, studio and popularity.';
@@ -92,7 +100,7 @@
 
 	async function hide(pick: Pick) {
 		const place = picks?.[tab].picks.indexOf(pick) ?? 0;
-		undoable = pick;
+		lastHidden = pick;
 		const done = visitor.hide(pick.id);
 		await tick();
 		focusPick(place);
@@ -106,7 +114,7 @@
 		if (!undoable) return;
 		const { id } = undoable;
 		title.focus({ preventScroll: true }); // The button goes away.
-		undoable = undefined;
+		lastHidden = undefined;
 		await visitor.unhide(id);
 		await tick();
 		panel?.querySelector<HTMLElement>(`[data-id="${id}"]`)?.focus({ preventScroll: true });
@@ -262,7 +270,7 @@
 		text={undoable && `${name(undoable)} is hidden, and anime like it will rank lower.`}
 		action="Undo"
 		onaction={undo}
-		onclose={() => (undoable = undefined)}
+		onclose={() => (lastHidden = undefined)}
 	/>
 </main>
 
