@@ -9,6 +9,7 @@
 	type Tab = 'main' | 'new';
 
 	let tab = $state<Tab>('main');
+	let title: HTMLElement;
 	let bar = $state<HTMLElement>();
 	let panel = $state<HTMLElement>();
 
@@ -31,6 +32,12 @@
 		else void goto(resolve('/'), { replace: true });
 	});
 
+	/** For buttons that go away while loading, or keyboard users would lose their place. */
+	function load(start: () => void) {
+		title.focus();
+		start();
+	}
+
 	async function open(next: Tab) {
 		tab = next;
 		await tick(); // Or the browser would keep the scroll position within the previous tab.
@@ -42,6 +49,7 @@
 	}
 
 	function onkeydown(event: KeyboardEvent) {
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 		if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
 			void open(tab === 'main' ? 'new' : 'main');
 		}
@@ -55,7 +63,7 @@
 <main class="wrap">
 	<div class="results-head">
 		<!-- One element for all states, or screen readers wouldn't announce the change. -->
-		<h1 aria-live="polite">{heading}</h1>
+		<h1 aria-live="polite" tabindex="-1" bind:this={title}>{heading}</h1>
 		{#if loading}
 			<p>This takes a few seconds, or up to 20 when it’s busy.</p>
 		{:else if saved}
@@ -69,7 +77,7 @@
 			{/if}
 			<div class="list-line muted">
 				<span>{saved.username}’s list, loaded {day(saved.loadedAt)}</span>
-				<button class="quiet" onclick={() => visitor.reload()}>Reload</button>
+				<button class="quiet" onclick={() => load(() => visitor.reload())}>Reload</button>
 				<a class="quiet" href={resolve('/')}>Use another username</a>
 			</div>
 		{/if}
@@ -80,7 +88,7 @@
 			<strong>{notice.title}</strong>
 			{notice.text}
 			{#if visitor.picksProblem}
-				<br /><button class="quiet" onclick={() => visitor.retry()}>Try again</button>
+				<br /><button class="quiet" onclick={() => load(() => visitor.retry())}>Try again</button>
 			{/if}
 		</div>
 	{/if}
@@ -120,6 +128,10 @@
 </main>
 
 <style>
+	/* Only focused by the script. */
+	h1:focus-visible {
+		outline: none;
+	}
 	.results-head {
 		display: grid;
 		gap: 8px;

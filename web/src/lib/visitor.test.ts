@@ -202,3 +202,27 @@ test('drops picks for a list that another tab has replaced', async () => {
 	await visitor.show();
 	expect(visitor.picks).toEqual(picks);
 });
+
+test('does not replace a list that another tab loaded during a reload', async () => {
+	comeBack(day);
+	const done = visitor.show();
+	comeBack(0, 'other');
+	answer({ entries: [] });
+	await done;
+	expect(visitor.saved?.username).toBe('other');
+	expect(storage.write).not.toHaveBeenCalled();
+	expect(visitor.picks).toEqual(picks);
+});
+
+test('tries a failed reload again when the visitor comes back later', async () => {
+	vi.useFakeTimers();
+	comeBack(day);
+	const done = visitor.show();
+	answer({ problem: { code: 'offline' } });
+	await done;
+	vi.advanceTimersByTime(10 * 60 * 1000);
+	visitor.restore();
+	void visitor.show();
+	vi.useRealTimers();
+	expect(api.fetchList).toHaveBeenCalledTimes(2);
+});

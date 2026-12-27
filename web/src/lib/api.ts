@@ -122,7 +122,7 @@ async function post<Answer extends object>(
 	}
 	try {
 		const answer = JSON.parse(body) as (Answer & { error?: Problem }) | null;
-		if (response.ok && answer) return answer;
+		if (response.ok && answer && typeof answer === 'object') return answer;
 		if (answer?.error && apiCodes.includes(answer.error.code)) return { problem: answer.error };
 	} catch {
 		// Not from our server, but for example from the proxy in front of it.

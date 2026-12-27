@@ -3,6 +3,9 @@ import { resolve } from '$app/paths';
 import { fetchList, fetchPicks, validUsername, type Entry, type Picks, type Problem } from './api';
 import * as storage from './storage';
 
+/** How soon someone who comes back gets another try at a reload that failed. */
+const retryAfter = 10 * 60 * 1000;
+
 /** The visitor's list and picks, and how loading them goes. All pages share the one instance below. */
 class Visitor {
 	/** What is in the username field. */
@@ -23,6 +26,7 @@ class Visitor {
 
 	/** The saved list should be loaded again. */
 	#old = $state(false);
+	#reloadFailedAt = 0;
 	#request?: AbortController;
 	/** The list didn't fit in the browser's storage, or that is blocked. */
 	#onlyInMemory = false;
@@ -40,6 +44,8 @@ class Visitor {
 			}
 		}
 		this.#old = !!this.saved && storage.isOld(this.saved);
+		// Otherwise a tab that stays open would keep its old list forever.
+		if (Date.now() - this.#reloadFailedAt >= retryAfter) this.reloadProblem = undefined;
 		this.ready = true;
 	}
 
@@ -89,9 +95,14 @@ class Visitor {
 		this.retry();
 		const answer = await fetchList(saved.username, request.signal);
 		if (request.signal.aborted) return;
-		if ('entries' in answer) this.#keep(saved.username, answer.entries);
-		// Otherwise another tab has loaded a list in the meantime.
-		else if (this.saved === saved) this.reloadProblem = answer.problem;
+		// Otherwise another tab has loaded a list in the meantime, which is what the visitor wants now.
+		if (this.saved === saved) {
+			if ('entries' in answer) this.#keep(saved.username, answer.entries);
+			else {
+				this.reloadProblem = answer.problem;
+				this.#reloadFailedAt = Date.now();
+			}
+		}
 		await this.#findPicks(request);
 	}
 

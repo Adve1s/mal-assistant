@@ -33,6 +33,7 @@ test.each([
 	['nothing', 502, ''],
 	['a code from a newer server', 400, '{"error":{"code":"new"}}'],
 	['JSON that is not an object', 200, 'null'],
+	['JSON that is only text', 200, '"ok"'],
 	['JSON without entries', 200, '{}']
 ])('reports %s as unknown', async (_, status, body) => {
 	answer(status, body);
