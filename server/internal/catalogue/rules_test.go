@@ -162,7 +162,7 @@ func TestSequels(t *testing.T) {
 		{"sequel of a version that doesn't count", []Relation{{2, "sequel"}, {3, "sequel"}},
 			[]*Anime{with(2, "tv", 7, Relation{4, "sequel"}), popular(with(3, "movie", 1, Relation{2, "alternative_version"})), with(4, "tv", 11)},
 			Sequels{Count: 2, Movies: 1, Episodes: 12}},
-		{"other version of the pick", []Relation{{2, "sequel"}, {2, "alternative_version"}}, []*Anime{with(2, "tv", 12)}, Sequels{}},
+		{"also another version of the pick", []Relation{{2, "sequel"}, {2, "alternative_version"}}, []*Anime{with(2, "tv", 26)}, Sequels{Count: 1, Episodes: 26}},
 		{"popular recap of a sequel", []Relation{{2, "sequel"}, {3, "sequel"}}, []*Anime{with(2, "tv", 12, Relation{3, "summary"}), popular(with(3, "movie", 1))},
 			Sequels{Count: 1, Episodes: 12}},
 		{"recap linked from its side", []Relation{{2, "sequel"}, {3, "sequel"}}, []*Anime{with(2, "tv", 12), with(3, "movie", 1, Relation{2, "full_story"})},

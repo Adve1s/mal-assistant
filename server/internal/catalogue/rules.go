@@ -76,10 +76,11 @@ func (s *Snapshot) setSequels() {
 				}
 			}
 		}
-		// Of several versions, the most popular one counts.
+		// Of several versions, the most popular one counts. A sequel that is also linked as another
+		// version of a itself still continues it.
 		slices.SortStableFunc(story[1:], func(a, b *Anime) int { return cmp.Compare(b.ListUsers, a.ListUsers) })
 		a.Sequels = Sequels{}
-		counted := []*Anime{a}
+		var counted []*Anime
 		for _, b := range story[1:] {
 			if slices.Contains(videoTypes, b.Type) || explicit(b) ||
 				slices.ContainsFunc(story, func(c *Anime) bool { return summary[pair{b.ID, c.ID}] }) ||
