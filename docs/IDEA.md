@@ -26,7 +26,7 @@ Out of scope: accounts, desktop app. An Android app with its own UI may come lat
 - Visitors' lists are never stored or logged on the server; keep them in the browser. IP addresses only briefly, for rate limiting.
 - Hosting: a Linode with 1 CPU and 1 GB RAM (~480 MB available), shared with `our-players`, which must not be affected. Caddy, from the private `server` repo (`~/Projects/server`), holds ports 80 and 443 for every app.
 - Public name: Tsugimi, at `tsugimi.adveis.dev`. The API agreement (section 17) forbids "MAL" and "MyAnimeList" in either.
-- The [MAL API agreement](https://myanimelist.net/static/apiagreement.html) requires crediting MAL, a secret Client ID, a privacy policy with consent, a way to report abuse, no scraping, and notifying MAL at launch.
+- The [MAL API agreement](https://myanimelist.net/static/apiagreement.html) requires crediting MAL, a secret Client ID, a privacy policy with consent, a way to report abuse, no scraping, and notifying MAL at launch and of major new features. The owner does the last by updating the app's info in the [MAL API settings](https://myanimelist.net/apiconfig), not through the support form.
 - The owner reviews the code, knows C# well and is new to Go.
 
 ## MAL API facts

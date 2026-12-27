@@ -34,13 +34,24 @@ After the first deploy, `/health/data` says that the catalogue has never been lo
 curl -sS -w '%{http_code}\n' https://tsugimi.adveis.dev/health/data
 curl -sS -o /dev/null -w '%{http_code}\n' https://tsugimi.adveis.dev/
 ```
-Success: `ok` and `200`, then `401` until launch, because of the password.
+Success: `ok` and `200`, then `200`.
 
 **On the host**, count the anime whose relations are known:
 ```bash
 python3 -c "import sqlite3; print(sqlite3.connect('file:$(docker volume inspect -f '{{.Mountpoint}}' mal-assistant_data)/catalogue.db?mode=ro', uri=True).execute('SELECT count(fetched_at) FROM relation_fetches').fetchone()[0])"
 ```
 Success: it grows by about 6 a minute, up to about 17,000.
+
+## Monitoring
+
+UptimeRobot, free plan (5-minute checks, email alerts), with two **HTTP(s)** monitors:
+
+| Monitor | URL | Down means |
+|---|---|---|
+| Tsugimi host | `https://tsugimi.adveis.dev/health` | The host, Docker, Caddy or the app is down, or DNS or the certificate is broken. |
+| Tsugimi data | `https://tsugimi.adveis.dev/health/data` | The catalogue is over 3 days old or MAL calls have been failing for 6 hours. Open the URL for the reason. |
+
+When both are down, see "When something is wrong". When only the data is, look for warnings in the app's log.
 
 ## Rollback
 
@@ -56,7 +67,7 @@ sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=<tag>/' .env
 docker compose up -d --wait
 curl -fsS https://tsugimi.adveis.dev/health
 ```
-Success: `ok`. This doesn't bring back an earlier `compose.yaml` or site file. For those, run `git switch --detach <tag>` on your computer and deploy from there.
+Success: `ok`. This doesn't bring back an earlier `compose.yaml` or site file. For those, run `git switch --detach <tag>` on your computer and deploy from there. Always do that for `677f021` and older: they have no privacy policy, and their site file puts the site behind a password.
 
 ## When something is wrong
 
@@ -64,11 +75,3 @@ Success: `ok`. This doesn't bring back an earlier `compose.yaml` or site file. F
 - **A 502 or a certificate error:** see "When something is wrong" in the `server` repo's README.
 - **`add-site` failed:** the new version is running with the previous site file. Fix `deploy/mal-assistant.caddy` and deploy again.
 - **Never run `docker compose down -v`:** it deletes the relations.
-
-## Change the prelaunch password
-
-The user is `tsugimi`. Put the hash this prints into `deploy/mal-assistant.caddy` and deploy. **On your computer:**
-```bash
-openssl rand -hex 24 | tee /dev/stderr | podman run --rm -i docker.io/library/caddy:2 caddy hash-password --bcrypt-cost 10
-```
-The first line is the password, the second its hash. The hash is public, so don't choose a password yourself.

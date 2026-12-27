@@ -58,5 +58,6 @@
 			<button class="quiet" onclick={() => visitor.forget()}>Clear saved list</button>
 		{/if}
 		<a href={resolve('/privacy')}>Privacy policy</a>
+		<a href={resolve('/privacy#contact')}>Contact or report abuse</a>
 	</div>
 </footer>
