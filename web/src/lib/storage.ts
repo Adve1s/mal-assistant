@@ -7,7 +7,7 @@ export interface Saved extends Wishes {
 }
 
 const key = 'tsugimi';
-const version = 2; // Raise it when Saved changes, so that older data is dropped.
+const version = 3; // Raise it when Saved or the meaning of its values changes, so that older data is dropped.
 export const keepFor = 30 * 24 * 60 * 60 * 1000; // The privacy policy promises it.
 const freshFor = 24 * 60 * 60 * 1000;
 const clockCorrection = 5 * 60 * 1000; // Clocks get set back a little now and then.

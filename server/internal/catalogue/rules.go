@@ -1,6 +1,7 @@
 package catalogue
 
 import (
+	"cmp"
 	"slices"
 	"time"
 )
@@ -29,15 +30,98 @@ func NewSnapshot(refreshedAt time.Time, anime []*Anime, genres map[int]string) *
 	for _, a := range anime {
 		a.Recommendable = a.RelationsKnown && Allowed(a) && !s.hasEarlier(a)
 	}
+	s.setSequels()
 	return s
+}
+
+// setSequels sums up the sequels of every recommendable anime.
+func (s *Snapshot) setSequels() {
+	// MAL has some links on one side only, and relations of anime without a score aren't fetched.
+	next := map[int][]*Anime{}
+	type pair struct{ a, b int }
+	otherVersion := map[pair]bool{}
+	summary := map[pair]bool{} // The first sums up the second.
+	for _, a := range s.Anime {
+		for _, r := range a.Relations {
+			b := s.ByID[r.AnimeID]
+			if b == nil {
+				continue
+			}
+			switch r.Type {
+			case "sequel":
+				next[a.ID] = append(next[a.ID], b)
+			case "prequel":
+				next[b.ID] = append(next[b.ID], a)
+			case "alternative_version":
+				otherVersion[pair{a.ID, b.ID}] = true
+				otherVersion[pair{b.ID, a.ID}] = true
+			case "summary":
+				summary[pair{b.ID, a.ID}] = true
+			case "full_story":
+				summary[pair{a.ID, b.ID}] = true
+			}
+		}
+	}
+	for _, a := range s.Anime {
+		if !a.Recommendable {
+			continue
+		}
+		story := []*Anime{a} // With all its sequels.
+		reached := map[int]bool{a.ID: true}
+		for i := 0; i < len(story); i++ {
+			for _, b := range next[story[i].ID] {
+				if !reached[b.ID] {
+					reached[b.ID] = true
+					story = append(story, b)
+				}
+			}
+		}
+		// Of several versions, the most popular one counts. A sequel that is also linked as another
+		// version of a itself still continues it.
+		slices.SortStableFunc(story[1:], func(a, b *Anime) int { return cmp.Compare(b.ListUsers, a.ListUsers) })
+		a.Sequels = Sequels{}
+		var counted []*Anime
+		for _, b := range story[1:] {
+			if slices.Contains(videoTypes, b.Type) || explicit(b) ||
+				slices.ContainsFunc(story, func(c *Anime) bool { return summary[pair{b.ID, c.ID}] }) ||
+				slices.ContainsFunc(counted, func(c *Anime) bool { return otherVersion[pair{b.ID, c.ID}] }) {
+				continue
+			}
+			counted = append(counted, b)
+			a.Sequels.add(b)
+		}
+	}
+}
+
+func (s *Sequels) add(a *Anime) {
+	s.Count++
+	if a.Type == "movie" {
+		s.Movies++
+	}
+	switch {
+	case a.Episodes > 0:
+		s.Episodes += a.Episodes
+	case a.Type == "movie":
+		s.Episodes++
+	case a.Type == "tv" || a.Type == "ona" || a.Type == "unknown": // Often just announced.
+		s.UnknownSeasons++
+		s.Minimum = true
+	default:
+		s.Episodes++
+		s.Minimum = true
+	}
 }
 
 // Allowed says whether a follows the product rules that need no relations.
 func Allowed(a *Anime) bool {
 	return slices.Contains(recommendableTypes, a.Type) &&
 		a.Status != "not_yet_aired" &&
-		a.Rating != "rx" &&
-		!slices.ContainsFunc(a.Genres, func(id int) bool { return slices.Contains(explicitGenres, id) })
+		!explicit(a)
+}
+
+func explicit(a *Anime) bool {
+	return a.Rating == "rx" ||
+		slices.ContainsFunc(a.Genres, func(id int) bool { return slices.Contains(explicitGenres, id) })
 }
 
 // setFranchises gives every group of connected anime the ID of its most popular one.

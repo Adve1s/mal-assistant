@@ -131,6 +131,17 @@ export function facts(pick: Pick): string {
 		.join(', ');
 }
 
+/** "+ 3 sequels, 49 episodes in total", so that nobody is surprised by them later. */
+export function sequels({ sequels, sequelMovies, totalEpisodes, totalIsMinimum }: Pick): string {
+	if (!sequels) return '';
+	const s = sequels === 1 ? '' : 's';
+	if (sequels === sequelMovies) return `+ ${sequels} sequel movie${s}`;
+	const total = totalEpisodes
+		? `, ${totalEpisodes}${totalIsMinimum ? '+' : ''} episodes in total`
+		: '';
+	return `+ ${sequels} sequel${s}${total}`;
+}
+
 /** Why it was picked, in parts of which every second one is a name: "Because you liked ", "A", ... */
 export function reason(pick: Pick): string[] {
 	const { because, more, sharedGenres } = pick;
@@ -149,7 +160,9 @@ export function reason(pick: Pick): string[] {
 export const lengths = {
 	movie: 'Movie',
 	short: 'Up to 14 episodes',
-	long: '15 or more episodes'
+	medium: '15 to 30 episodes',
+	long: '31 to 60 episodes',
+	very_long: '61 or more episodes'
 } satisfies Record<NonNullable<Filters['length']>, string>;
 
 export const popularities = {

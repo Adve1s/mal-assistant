@@ -8,6 +8,7 @@ import {
 	reloadMessage,
 	activeFilters,
 	narrow,
+	sequels,
 	updateMessage
 } from './messages';
 
@@ -56,6 +57,21 @@ test.each<[Partial<Pick>, string]>([
 	[{}, 'TV']
 ])('describes an anime with %o', (known, want) => {
 	expect(facts({ ...pick, ...known })).toBe(want);
+});
+
+test.each<[Partial<Pick>, string]>([
+	[{ episodes: 12, sequels: 3, totalEpisodes: 49 }, '+ 3 sequels, 49 episodes in total'],
+	[
+		{ episodes: 12, sequels: 1, totalEpisodes: 12, totalIsMinimum: true },
+		'+ 1 sequel, 12+ episodes in total'
+	],
+	[{ sequels: 2 }, '+ 2 sequels'],
+	[{ episodes: 13, sequels: 1, sequelMovies: 1 }, '+ 1 sequel movie'],
+	[{ type: 'movie', sequels: 2, sequelMovies: 2 }, '+ 2 sequel movies'],
+	[{ sequels: 3, sequelMovies: 1, totalEpisodes: 40 }, '+ 3 sequels, 40 episodes in total'],
+	[{ episodes: 12 }, '']
+])('sums up the sequels of %o', (known, want) => {
+	expect(sequels({ ...pick, ...known })).toBe(want);
 });
 
 const [a, b] = [
