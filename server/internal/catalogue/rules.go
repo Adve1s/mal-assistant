@@ -12,6 +12,7 @@ var (
 	// earlierRelations lead to what should be watched first.
 	earlierRelations   = []string{"prequel", "parent_story", "full_story"}
 	recommendableTypes = []string{"tv", "ona", "ova", "movie", "special", "tv_special"}
+	videoTypes         = []string{"pv", "cm", "music"}
 	explicitGenres     = []int{12, 49} // Hentai, Erotica
 )
 
@@ -91,10 +92,10 @@ func (s *Snapshot) hasEarlier(a *Anime) bool {
 }
 
 // isPreview says whether nobody needs to see b, which started airing before a, to start with a:
-// b is a promo or music video, or a single episode shown shortly before a series that is much
+// b is a promo, commercial or music video, or a single episode shown shortly before a series that is much
 // more popular.
 func isPreview(b, a *Anime) bool {
-	if !slices.Contains(recommendableTypes, b.Type) {
+	if slices.Contains(videoTypes, b.Type) {
 		return true
 	}
 	if b.Type == "movie" || b.Episodes != 1 || a.Episodes == 1 || 2*b.ListUsers >= a.ListUsers {

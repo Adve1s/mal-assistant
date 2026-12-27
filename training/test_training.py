@@ -77,12 +77,14 @@ class Prepare(unittest.TestCase):
             ({"type": "movie"}, False),
             ({"list_users": 500}, False),
             ({"type": "pv", "start_date": "2010"}, True),
+            ({"type": "unknown", "start_date": "2010"}, False),
         ):
             with self.subTest(change):
                 a = [series, replace(preview, **change), before_both]
                 self.assertEqual(starts(a, [(1, 2)])[0], want)
                 self.assertFalse(starts(a, [(1, 2), (2, 3)])[0])
         self.assertFalse(starts([replace(series, episodes=1), preview], [(1, 2)])[0])
+        self.assertTrue(starts([replace(series, episodes=0), preview], [(1, 2)])[0])
 
 
 class Evidence(unittest.TestCase):

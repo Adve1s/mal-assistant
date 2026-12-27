@@ -15,6 +15,7 @@ FRANCHISE_RELATIONS = {
 # The relations to what should be watched first.
 EARLIER_RELATIONS = {"prequel", "parent_story", "full_story"}
 TYPES = {"tv", "ona", "ova", "movie", "special", "tv_special"}
+VIDEO_TYPES = {"pv", "cm", "music"}
 EXPLICIT_GENRES = {12, 49}  # Hentai, Erotica
 MAX_PREVIEW_LEAD = 90  # Days from a preview to its series.
 
@@ -94,9 +95,9 @@ def starts(anime, links):
 def is_preview(b, a):
     """Whether nobody needs to see b, which started airing before a, to start with a.
 
-    It is a promo or music video, or a single episode shown shortly before a series that is much more popular.
+    It is a promo, commercial or music video, or a single episode shown shortly before a series that is much more popular.
     """
-    if b.type not in TYPES:
+    if b.type in VIDEO_TYPES:
         return True
     if b.type == "movie" or b.episodes != 1 or a.episodes == 1 or 2 * b.list_users >= a.list_users:
         return False

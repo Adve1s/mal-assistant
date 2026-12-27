@@ -88,6 +88,9 @@ func TestPreviews(t *testing.T) {
 		{"before a single episode", func(series, preview *Anime) { series.Episodes = 1 }, false},
 		{"old promo video", func(series, preview *Anime) { preview.Type, preview.StartDate = "pv", "2010" }, true},
 		{"old music video", func(series, preview *Anime) { preview.Type, preview.StartDate = "music", "2010" }, true},
+		{"old commercial", func(series, preview *Anime) { preview.Type, preview.StartDate = "cm", "2010" }, true},
+		{"old one of unknown type", func(series, preview *Anime) { preview.Type, preview.StartDate = "unknown", "2010" }, false},
+		{"series of unknown length", func(series, preview *Anime) { series.Episodes = 0 }, true},
 		{"of a sequel", func(series, preview *Anime) { preview.Relations = []Relation{{3, "prequel"}} }, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
