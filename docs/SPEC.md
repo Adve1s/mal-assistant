@@ -234,7 +234,7 @@ Hosting and the MAL jobs come early: the relations take days to fetch, and MAL's
 12. **Website: getting a list.** SvelteKit setup, home, consent, loading, every message, browser storage, "Clear saved list". *Done when* every error can be shown using the fake MAL server, and the built container serves a file from `_app`.
 13. **Website: results.** Picks, reasons, badges, New section, short-list notes, a button to refresh the list from MAL. *Done when* it matches the approved design on a phone and a desktop.
 14. **Website: filters and "Not interested".** *Done when* both work without another MAL request and survive a reload.
-15. **Launch.** Privacy policy, abuse contact, MAL credit, load test, uptime monitors for both health endpoints. *Done when* every check above passes. The deploy removes the password, so run the checks on the Linode before it. Then the owner updates the app's info in the MAL API settings.
+15. **Launch.** Privacy policy, abuse contact, MAL credit, load test, uptime monitors for both health endpoints. *Done when* every check above passes. The deploy removes the password, so run the checks on the Linode before it. Then the owner notifies MAL.
 
 PR 11 can be done at any time before 12, and PR 6 at any time between 3 and 7.
 
