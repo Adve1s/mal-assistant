@@ -68,7 +68,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 **Filters**
 - Genre: any of the selected ones.
 - Length: movie; up to 14 episodes; 15 to 30; 31 to 60; 61 or more. All but "movie" count the pick and its sequels together, so that a story that goes on for years isn't short. Movies match only "movie", and a pick with an unknown episode count matches only "any".
-- Sequels are what the sequel links lead to, followed all the way and also when only the other side has the link as a prequel. They must have a type that can be recommended and not be explicit, but don't have to have aired. A movie counts as one episode. A sequel series with an unknown episode count counts as 12.
+- Sequels are what the sequel links lead to, followed all the way and also when only the other side has the link as a prequel. Promos, commercials, music videos and explicit titles don't count, but announced sequels do. A movie counts as one episode. A sequel series with an unknown episode count, or an announced sequel without a type yet, counts as 12.
 - Popularity, by the API's `popularity` field (its `rank` field is the score rank): well-known 1-500, lesser-known 501-2,000, hidden gems 2,001+ (*start*).
 - Filters apply to both sections before the top picks are chosen, so a filtered list is as full as possible.
 - "Hide planned" hides the whole franchise of a planned anime.

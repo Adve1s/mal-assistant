@@ -44,9 +44,9 @@ test('deletes a list after 30 days', () => {
 });
 
 test.each([
-	['from the future', JSON.stringify({ version: 2, ...saved, loadedAt: now + keepFor })],
-	['of another version', JSON.stringify({ version: 1, ...saved })],
-	['without a date', JSON.stringify({ version: 2, username: 'a', entries: [] })],
+	['from the future', JSON.stringify({ version: 3, ...saved, loadedAt: now + keepFor })],
+	['of another version', JSON.stringify({ version: 2, ...saved })],
+	['without a date', JSON.stringify({ version: 3, username: 'a', entries: [] })],
 	['that is not JSON', 'mossy_kettle']
 ])('deletes data %s', (_, text) => {
 	stored.set('tsugimi', text);

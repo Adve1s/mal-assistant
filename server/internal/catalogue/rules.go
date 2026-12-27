@@ -72,7 +72,7 @@ func (s *Snapshot) setSequels() {
 }
 
 func (s *Sequels) add(a *Anime) {
-	if !slices.Contains(recommendableTypes, a.Type) || explicit(a) {
+	if slices.Contains(videoTypes, a.Type) || explicit(a) {
 		return
 	}
 	s.Count++
@@ -81,7 +81,7 @@ func (s *Sequels) add(a *Anime) {
 		s.Episodes++
 	case a.Episodes > 0:
 		s.Episodes += a.Episodes
-	case a.Type == "tv" || a.Type == "ona":
+	case a.Type == "tv" || a.Type == "ona" || a.Type == "unknown": // Often just announced.
 		s.UnknownSeasons++
 		s.Minimum = true
 	default:

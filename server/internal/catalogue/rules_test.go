@@ -149,6 +149,8 @@ func TestSequels(t *testing.T) {
 		{"season", toTwo, []*Anime{with(2, "tv", 13)}, Sequels{Count: 1, Episodes: 13}},
 		{"movie", toTwo, []*Anime{with(2, "movie", 0)}, Sequels{Count: 1, Episodes: 1}},
 		{"announced season", toTwo, []*Anime{announced}, Sequels{Count: 1, UnknownSeasons: 1, Minimum: true}},
+		{"announced without a type", toTwo, []*Anime{with(2, "unknown", 0)}, Sequels{Count: 1, UnknownSeasons: 1, Minimum: true}},
+		{"music video", toTwo, []*Anime{with(2, "music", 1)}, Sequels{}},
 		{"unknown OVA", toTwo, []*Anime{with(2, "ova", 0)}, Sequels{Count: 1, Episodes: 1, Minimum: true}},
 		{"sequel of the sequel", toTwo, []*Anime{with(2, "tv", 13, Relation{3, "sequel"}), with(3, "movie", 1)}, Sequels{Count: 2, Episodes: 14}},
 		{"behind a music video", toTwo, []*Anime{with(2, "music", 1, Relation{3, "sequel"}), with(3, "tv", 12)}, Sequels{Count: 1, Episodes: 12}},
