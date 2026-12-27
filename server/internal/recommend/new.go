@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/Adve1s/mal-assistant/server/internal/catalogue"
 	"github.com/Adve1s/mal-assistant/server/internal/mal"
@@ -17,6 +18,8 @@ const (
 	newSince     = "2025" // As text it comes before 2025-01 and 2025-01-01.
 	minListUsers = 10_000
 
+	ageWeight           = 0.5
+	minAge              = 30 // Days. Younger anime count as this old.
 	scoreWeight         = 0.5
 	tasteWeight         = 0.5
 	notInterestedWeight = 0.25
@@ -69,7 +72,7 @@ func prepare(model *scoring.Model, snapshot *catalogue.Snapshot) *prepared {
 			unknown = append(unknown, a)
 		}
 	}
-	p.known, p.new = p.newGroup(known), p.newGroup(unknown)
+	p.known, p.new = p.newGroup(known, listUsers(known)), p.newGroup(unknown, listUsersForAge(unknown, snapshot.RefreshedAt))
 	p.genres = p.findGenres()
 	p.typical = p.standardScores(model.Score(typical).Scores)
 
@@ -85,17 +88,44 @@ func isNew(a *catalogue.Anime) bool {
 	return a.StartDate >= newSince && a.ListUsers >= minListUsers && a.Score > 0 && catalogue.Allowed(a)
 }
 
-func (p *prepared) newGroup(anime []*catalogue.Anime) group {
+// newGroup needs to know how popular each anime is, on any scale.
+func (p *prepared) newGroup(anime []*catalogue.Anime, popularity []float64) group {
 	g := group{anime: anime}
-	var users, scores []float64
+	var scores []float64
 	for _, a := range anime {
 		g.profiles = append(g.profiles, p.rarity.profile(a))
-		users = append(users, math.Log(float64(max(a.ListUsers, 1))))
 		scores = append(scores, a.Score)
 	}
-	g.base = standardise(users)
+	g.base = standardise(popularity)
 	addScaled(g.base, standardise(scores), scoreWeight)
 	return g
+}
+
+// listUsers returns the logarithm of each anime's list users.
+func listUsers(anime []*catalogue.Anime) []float64 {
+	var users []float64
+	for _, a := range anime {
+		users = append(users, math.Log(float64(max(a.ListUsers, 1))))
+	}
+	return users
+}
+
+// listUsersForAge is listUsers, but lower for older anime, which had more time to gather them.
+func listUsersForAge(anime []*catalogue.Anime, now time.Time) []float64 {
+	users := listUsers(anime)
+	for i, a := range anime {
+		users[i] -= ageWeight * math.Log(max(daysSince(a.StartDate, now), minAge))
+	}
+	return users
+}
+
+// daysSince counts from the first day that date can mean, because MAL may know only the year or month.
+func daysSince(date string, now time.Time) float64 {
+	start, err := time.Parse(time.DateOnly, date+"2006-01-01"[min(len(date), len(time.DateOnly)):])
+	if err != nil {
+		return 0
+	}
+	return math.Floor(now.Sub(start).Hours() / 24)
 }
 
 // standardScores picks the known anime from scores for all of the models' candidates.
