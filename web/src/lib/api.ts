@@ -6,6 +6,31 @@ export interface Entry {
 	score: number; // 0 when not scored.
 }
 
+/** An anime's names. The English one is left out when it is the same. */
+export interface Titles {
+	id: number;
+	title: string;
+	englishTitle?: string;
+}
+
+export interface Pick extends Titles {
+	picture?: string;
+	type: string; // MAL's name for it, such as tv_special.
+	episodes?: number;
+	year?: number;
+	airing: boolean;
+	planned: boolean;
+	because?: Titles[]; // One or two liked anime that did most for the pick.
+	more?: number; // How many other liked anime are behind it.
+	sharedGenres?: string[];
+}
+
+export interface Picks {
+	level: 'popular' | 'basic' | 'personal';
+	main: { matching: number; picks: Pick[] };
+	new: { matching: number; picks: Pick[] };
+}
+
 /** Why there is no answer: the API's codes that a visitor can cause, and two of our own. */
 export type ProblemCode =
 	| 'user_not_found'
@@ -24,6 +49,7 @@ export interface Problem {
 }
 
 export type ListAnswer = { entries: Entry[] } | { problem: Problem };
+export type PicksAnswer = { picks: Picks } | { problem: Problem };
 
 const apiCodes: readonly string[] = [
 	'user_not_found',
@@ -46,6 +72,27 @@ export function validUsername(username: string): boolean {
 
 /** Asks the server for a list. It never throws, also when signal aborts it. */
 export async function fetchList(username: string, signal: AbortSignal): Promise<ListAnswer> {
+	// Usernames must not be in a URL, because URLs get logged.
+	const answer = await post<{ entries: Entry[] }>('/api/v1/list', { username }, signal);
+	if ('problem' in answer || answer.entries) return answer;
+	return { problem: { code: 'unknown' } };
+}
+
+/** Asks the server for picks for a list. It never throws, also when signal aborts it. */
+export async function fetchPicks(entries: Entry[], signal: AbortSignal): Promise<PicksAnswer> {
+	const answer = await post<Picks>('/api/v1/recommendations', { entries }, signal);
+	if ('problem' in answer) {
+		// The visitor typed nothing here, so it isn't about the username.
+		return answer.problem.code === 'bad_request' ? { problem: { code: 'unknown' } } : answer;
+	}
+	return answer.main && answer.new ? { picks: answer } : { problem: { code: 'unknown' } };
+}
+
+async function post<Answer extends object>(
+	url: string,
+	content: object,
+	signal: AbortSignal
+): Promise<Answer | { problem: Problem }> {
 	// Not AbortSignal.any, which Safari only has since 17.4.
 	const request = new AbortController();
 	const abort = () => request.abort();
@@ -60,10 +107,10 @@ export async function fetchList(username: string, signal: AbortSignal): Promise<
 	let response: Response;
 	let body: string;
 	try {
-		response = await fetch('/api/v1/list', {
-			method: 'POST', // Usernames must not be in a URL, because URLs get logged.
+		response = await fetch(url, {
+			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ username }),
+			body: JSON.stringify(content),
 			signal: request.signal
 		});
 		body = await response.text();
@@ -74,9 +121,9 @@ export async function fetchList(username: string, signal: AbortSignal): Promise<
 		signal.removeEventListener('abort', abort);
 	}
 	try {
-		const answer = JSON.parse(body) as { entries?: Entry[]; error?: Problem };
-		if (response.ok && answer.entries) return { entries: answer.entries };
-		if (answer.error && apiCodes.includes(answer.error.code)) return { problem: answer.error };
+		const answer = JSON.parse(body) as (Answer & { error?: Problem }) | null;
+		if (response.ok && answer) return answer;
+		if (answer?.error && apiCodes.includes(answer.error.code)) return { problem: answer.error };
 	} catch {
 		// Not from our server, but for example from the proxy in front of it.
 	}

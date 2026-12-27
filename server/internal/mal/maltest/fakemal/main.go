@@ -24,6 +24,14 @@ func main() {
 	fake.SetList("demo", list...)
 	fake.SetList("slow", list...)
 	fake.SetList("few", list[:5]...)
+	var many []maltest.Entry // All liked, because they have the same score.
+	for _, id := range []int{16498, 1535, 5114, 9253, 30276, 11061, 1, 199, 431, 32281, 28851, 23273, 32182, 6547, 20583, 30, 33352, 38691, 37521, 2001, 13601, 34599} {
+		many = append(many, maltest.Entry{ID: id, Status: "completed", Score: 9})
+	}
+	for _, id := range []int{457, 7785, 2251, 35557, 37779, 40748, 52991, 51553} {
+		many = append(many, maltest.Entry{ID: id, Status: "plan_to_watch"})
+	}
+	fake.SetList("many", many...)
 	fake.SetList("empty")
 	fake.SetPrivate("private")
 

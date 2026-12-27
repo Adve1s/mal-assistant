@@ -2,7 +2,7 @@
 
 Personal anime recommendations based on your [MyAnimeList](https://myanimelist.net) list.
 
-**Status:** in development. The website loads a visitor's list but doesn't show picks yet. The API is described in [docs/SPEC.md](docs/SPEC.md#api).
+**Status:** in development. The website shows picks, without filters and "Not interested" yet. The API is described in [docs/SPEC.md](docs/SPEC.md#api).
 
 ## Run
 
@@ -36,21 +36,23 @@ The first start loads the catalogue in about 10 minutes and then the relations b
 
 ### Without MAL
 
-A fake MAL shows every message of the website:
+A fake MAL shows every state of the website. It has no catalogue, and without one the server has no picks. Set `DATABASE_PATH` to a copy of a filled `catalogue.db` to see them:
 
 ```sh
 cd server
 go run ./internal/mal/maltest/fakemal   # in its own terminal
-MAL_CLIENT_ID=test-client-id MAL_BASE_URL=http://127.0.0.1:8081 DATABASE_PATH=/tmp/fake.db go run .
+MAL_CLIENT_ID=test-client-id MAL_BASE_URL=http://127.0.0.1:8081 DATABASE_PATH=/tmp/catalogue.db go run .
 ```
 
 | Username | Result |
 |---|---|
-| `demo`, `few` | A list of 12 or 5 anime |
+| `many`, `demo`, `few` | Personal picks, personal picks with a note that more ratings help, or popular anime. `many` also has planned anime. |
 | `slow` | The same as `demo` after 12 seconds. In three tabs at once, the third gets "busy". |
 | `private`, `empty`, or any unknown name | The message for it |
 | `broken` | MAL unavailable |
 | `blocked` | MAL unavailable, for every name, until the server has tried again after a minute |
+
+To see that a saved list can't be loaded again, stop the fake MAL and press "Reload".
 
 More than 10 tries in a row give "too many requests". For the message without a connection, stop `npm run dev` or go offline in the browser's developer tools.
 

@@ -71,7 +71,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 - Popularity, by the API's `popularity` field (its `rank` field is the score rank): well-known 1-500, lesser-known 501-2,000, hidden gems 2,001+ (*start*).
 - Filters apply to both sections before the top picks are chosen, so a filtered list is as full as possible.
 - "Hide planned" hides the whole franchise of a planned anime.
-- Only anime that score above the visitor's average over all candidates in the models are picks. "Not interested" changes their order but not which these are. This limit doesn't apply to the New section. When fewer match than the tab can show, show those and say that the filters are narrow. Each tab shows how many match, also when that is 0.
+- Only anime that score above the visitor's average over all candidates in the models are picks. "Not interested" changes their order but not which these are. This limit doesn't apply to the New section. When fewer match than the tab can show, show those and say that the filters are narrow. Each tab shows how many picks it has, also when that is 0.
 
 **Not interested** hides the anime's whole franchise and lowers similar anime:
 - Main picks: subtract 4 (*start*) × the average similarity to all not-interested anime, which is the cosine between the two anime's rows of the net's `output`, after subtracting the average row. Anime outside the net only get hidden and don't count for the average. With up to three disliked anime this changes about 2 of 20 picks and costs 0.2 points of hits.
@@ -79,7 +79,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 
 **Display**
 - English title first with MAL's title below, or MAL's title alone when there is no English one.
-- Planned anime get an "On your plan-to-watch list" badge.
+- Planned anime get a "Plan to watch" badge.
 - Each pick links to its MAL page.
 
 **Saved list**
@@ -102,7 +102,7 @@ One Go process does everything. The only Go dependency is `modernc.org/sqlite`; 
 
 The website build is embedded in the Go binary. Use `//go:embed all:<directory>`: without `all:`, Go silently skips SvelteKit's `_app` directory and the site loads without scripts. Keep a committed placeholder in the embedded directory, because Go fails to compile without it and `scripts/check` doesn't build the site first. The Dockerfile copies the real build over it.
 
-In `web/`, `src/lib/visitor.svelte.ts` holds the visitor's list and all steps of loading it, and `src/lib/storage.ts` is the only code that touches the browser's storage. Raise its `version` when the stored shape changes. Pages are prerendered, so read the storage only after `visitor.ready`. The site's scripts are one bundle, so that opening a page never needs another download.
+In `web/`, `src/lib/visitor.svelte.ts` holds the visitor's list and picks, and all steps of loading them, and `src/lib/storage.ts` is the only code that touches the browser's storage. Raise its `version` when the stored shape changes. Pages are prerendered, so read the storage only after `visitor.ready`. The site's scripts are one bundle, so that opening a page never needs another download.
 
 ### API
 

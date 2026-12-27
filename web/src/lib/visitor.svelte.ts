@@ -1,19 +1,28 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { fetchList, validUsername, type Problem } from './api';
+import { fetchList, fetchPicks, validUsername, type Entry, type Picks, type Problem } from './api';
 import * as storage from './storage';
 
-/** The visitor's list and how loading it goes. All pages share the one instance below. */
+/** The visitor's list and picks, and how loading them goes. All pages share the one instance below. */
 class Visitor {
 	/** What is in the username field. */
 	username = $state('');
 	/** Why the last try failed, and the username it was for. */
 	problem = $state.raw<Problem & { username: string }>();
+	/** The list, the picks or both are on their way. */
 	loading = $state(false);
 	saved = $state.raw<storage.Saved>();
 	/** False until the browser's storage has been read. */
 	ready = $state(false);
+	/** The picks for the saved list. They are only kept in memory. */
+	picks = $state.raw<Picks>();
+	/** Why there are no picks for the saved list. */
+	picksProblem = $state.raw<Problem>();
+	/** Why the saved list couldn't be loaded again. */
+	reloadProblem = $state.raw<Problem>();
 
+	/** The saved list should be loaded again. */
+	#old = $state(false);
 	#request?: AbortController;
 	/** The list didn't fit in the browser's storage, or that is blocked. */
 	#onlyInMemory = false;
@@ -23,11 +32,18 @@ class Visitor {
 	 * to the tab, because it can be too old by then.
 	 */
 	restore() {
-		if (!this.#onlyInMemory) this.saved = storage.read();
+		if (!this.#onlyInMemory) {
+			const saved = storage.read();
+			// The same list keeps its picks.
+			if (saved?.loadedAt !== this.saved?.loadedAt || saved?.username !== this.saved?.username) {
+				this.#use(saved);
+			}
+		}
+		this.#old = !!this.saved && storage.isOld(this.saved);
 		this.ready = true;
 	}
 
-	/** Gets the list of the username in the field. It shows the picks page, and comes back when it fails. */
+	/** Shows the picks page for the username in the field, and comes back when its list can't be loaded. */
 	async load() {
 		const username = this.username.trim();
 		this.problem = undefined;
@@ -35,9 +51,15 @@ class Visitor {
 			this.problem = { code: 'bad_request', username };
 			return;
 		}
-		this.cancel();
-		const request = (this.#request = new AbortController());
-		this.loading = true;
+		this.restore();
+		if (username.toLowerCase() === this.saved?.username.toLowerCase()) {
+			// The picks page calls show, which only loads the list when it is old.
+			this.retry();
+			this.username = '';
+			await goto(resolve('/picks'));
+			return;
+		}
+		const request = this.#start();
 		await goto(resolve('/picks'));
 		const answer = await fetchList(username, request.signal);
 		if (request.signal.aborted) return;
@@ -47,10 +69,36 @@ class Visitor {
 			history.back();
 			return;
 		}
-		this.saved = { username, entries: answer.entries, loadedAt: Date.now() };
-		this.#onlyInMemory = !storage.write(this.saved);
-		this.loading = false;
+		this.#keep(username, answer.entries);
 		this.username = '';
+		await this.#findPicks(request);
+	}
+
+	/** Loads what the picks page still needs. The page calls it after every change. */
+	async show() {
+		if (this.loading || !this.saved) return;
+		if (this.#old && !this.reloadProblem) await this.reload();
+		else if (!this.picks && !this.picksProblem) await this.#findPicks(this.#start());
+	}
+
+	/** Gets the saved list from MAL again. When that fails, the saved one stays. */
+	async reload() {
+		const saved = this.saved;
+		if (!saved) return;
+		const request = this.#start();
+		this.retry();
+		const answer = await fetchList(saved.username, request.signal);
+		if (request.signal.aborted) return;
+		if ('entries' in answer) this.#keep(saved.username, answer.entries);
+		// Otherwise another tab has loaded a list in the meantime.
+		else if (this.saved === saved) this.reloadProblem = answer.problem;
+		await this.#findPicks(request);
+	}
+
+	/** Forgets what went wrong, so that show tries it again. */
+	retry() {
+		this.picksProblem = undefined;
+		this.reloadProblem = undefined;
 	}
 
 	cancel() {
@@ -63,9 +111,43 @@ class Visitor {
 		this.cancel();
 		storage.remove();
 		this.#onlyInMemory = false;
-		this.saved = undefined;
+		this.#use(undefined);
 		this.username = '';
 		this.problem = undefined;
+	}
+
+	#start(): AbortController {
+		this.cancel();
+		this.loading = true;
+		return (this.#request = new AbortController());
+	}
+
+	#keep(username: string, entries: Entry[]) {
+		this.#use({ username, entries, loadedAt: Date.now() });
+		this.#onlyInMemory = !storage.write(this.saved!);
+	}
+
+	/** Replaces the list, and drops everything that was about the previous one. */
+	#use(saved: storage.Saved | undefined) {
+		this.saved = saved;
+		this.#old = false;
+		this.picks = undefined;
+		this.retry();
+	}
+
+	/** Finds the picks if there are none yet, and ends the loading. */
+	async #findPicks(request: AbortController) {
+		const saved = this.saved;
+		if (saved && !this.picks) {
+			const answer = await fetchPicks(saved.entries, request.signal);
+			if (request.signal.aborted) return;
+			// Otherwise another tab has changed the list, and the page calls show again.
+			if (this.saved === saved) {
+				if ('picks' in answer) this.picks = answer.picks;
+				else this.picksProblem = answer.problem;
+			}
+		}
+		this.loading = false;
 	}
 }
 

@@ -10,6 +10,7 @@ export interface Saved {
 const key = 'tsugimi';
 const version = 1; // Raise it when Saved changes, so that older data is dropped.
 export const keepFor = 30 * 24 * 60 * 60 * 1000; // The privacy policy promises it.
+const freshFor = 24 * 60 * 60 * 1000;
 const clockCorrection = 5 * 60 * 1000; // Clocks get set back a little now and then.
 
 // Storage can be full or blocked. The site then works until the tab is closed.
@@ -39,6 +40,11 @@ export function read(now = Date.now()): Saved | undefined {
 	}
 	remove();
 	return undefined;
+}
+
+/** Whether a list is so old that it should come from MAL again. */
+export function isOld(saved: Saved, now = Date.now()): boolean {
+	return now - saved.loadedAt >= freshFor;
 }
 
 /** Whether event says that another tab deleted what was saved. */

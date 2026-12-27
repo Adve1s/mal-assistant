@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { fetchList, validUsername } from './api';
+import { fetchList, fetchPicks, validUsername } from './api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -37,6 +37,29 @@ test.each([
 ])('reports %s as unknown', async (_, status, body) => {
 	answer(status, body);
 	expect(await fetchList('a', signal)).toEqual({ problem: { code: 'unknown' } });
+});
+
+test('returns the picks for a list', async () => {
+	const picks = {
+		level: 'basic',
+		main: { matching: 0, picks: [] },
+		new: { matching: 0, picks: [] }
+	};
+	const entries = [{ id: 1, status: 'completed', score: 9 }];
+	const fetch = answer(200, JSON.stringify(picks));
+	expect(await fetchPicks(entries, signal)).toEqual({ picks });
+	const [url, options] = fetch.mock.calls[0];
+	expect(url).toBe('/api/v1/recommendations');
+	expect(options?.body).toBe(JSON.stringify({ entries }));
+});
+
+test.each([
+	['an answer without picks', 200, '{}', 'unknown'],
+	['a refused list, which is not about the username,', 400, 'bad_request', 'unknown'],
+	['a busy server', 503, 'busy', 'busy']
+])('reports %s when finding picks', async (_, status, body, code) => {
+	answer(status, body === '{}' ? body : JSON.stringify({ error: { code: body } }));
+	expect(await fetchPicks([], signal)).toEqual({ problem: { code } });
 });
 
 test('reports no connection as offline', async () => {
