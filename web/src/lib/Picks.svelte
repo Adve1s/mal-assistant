@@ -22,6 +22,7 @@
 				<a
 					class="poster"
 					href="https://myanimelist.net/anime/{pick.id}"
+					target="_blank"
 					tabindex="-1"
 					aria-hidden="true"
 				>
@@ -36,7 +37,9 @@
 					{/if}
 				</a>
 				<div class="text">
-					<h2><a href="https://myanimelist.net/anime/{pick.id}">{name(pick)}</a></h2>
+					<h2>
+						<a href="https://myanimelist.net/anime/{pick.id}" target="_blank">{name(pick)}</a>
+					</h2>
 					{#if pick.englishTitle}<p class="muted">{pick.title}</p>{/if}
 					<p class="muted">{facts(pick)}</p>
 					{#if pick.planned}<p class="planned">Plan to watch</p>{/if}

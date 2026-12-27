@@ -80,7 +80,7 @@ A franchise is every anime connected by these relations: sequel, prequel, side s
 **Display**
 - English title first with MAL's title below, or MAL's title alone when there is no English one.
 - Planned anime get a "Plan to watch" badge.
-- Each pick links to its MAL page.
+- Each pick links to its MAL page, in a new tab.
 
 **Saved list**
 - A saved list under a day old (*start*) is shown without calling MAL, both when the visitor comes back and when they enter the same username again, in any letter case.
