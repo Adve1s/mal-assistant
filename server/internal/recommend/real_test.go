@@ -150,7 +150,9 @@ func checkRules(t *testing.T, snapshot *catalogue.Snapshot, entries []mal.ListEn
 				return
 			}
 			reached[from.ID] = true
-			if from.StartDate != "" && from.StartDate < a.StartDate && !strings.HasPrefix(a.StartDate, from.StartDate) {
+			// The exact rule for previews has its own test.
+			mayBePreview := from.Episodes == 1 && from.Type != "movie" || slices.Contains([]string{"pv", "cm", "music"}, from.Type)
+			if !mayBePreview && from.StartDate != "" && from.StartDate < a.StartDate && !strings.HasPrefix(a.StartDate, from.StartDate) {
 				t.Errorf("%s comes after %s", a.Title, from.Title)
 			}
 			for _, r := range from.Relations {

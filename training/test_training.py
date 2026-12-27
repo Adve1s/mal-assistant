@@ -24,7 +24,7 @@ from settings import Settings
 
 
 def anime(id, title="", english="", synonyms=(), start="2020", genres=(), studios=()):
-    return Anime(id, title, english, "", list(synonyms), start, 7.0, id, 1000, "tv", "finished_airing", "manga", "pg_13", list(genres), list(studios))
+    return Anime(id, title, english, "", list(synonyms), start, 7.0, id, 1000, "tv", 12, "finished_airing", "manga", "pg_13", list(genres), list(studios))
 
 
 def ratings(rows):
@@ -63,6 +63,32 @@ class Prepare(unittest.TestCase):
         self.assertEqual(starts(a, [(1, 2), (2, 3), (4, 1), (3, 99)]).tolist(), [False, False, True, False])
         # A prequel made later doesn't count.
         self.assertEqual(starts(a[:2], [(1, 2)]).tolist(), [True, True])
+
+    def test_previews_do_not_block(self):
+        series = replace(anime(1, start="2015-01-10"), episodes=22)
+        preview = replace(anime(2, start="2014-11-09"), type="special", episodes=1, list_users=499)
+        before_both = anime(3, start="2012")
+        for change, want in (
+            ({}, True),
+            ({"start_date": "2014-10-12"}, True),
+            ({"start_date": "2014-10-11"}, False),
+            ({"start_date": "2014-12"}, False),
+            ({"episodes": 2}, False),
+            ({"episodes": 0}, False),
+            ({"type": "movie"}, False),
+            ({"list_users": 500}, False),
+            ({"type": "pv", "start_date": "2010"}, True),
+            ({"type": "cm", "start_date": "2010"}, True),
+            ({"type": "music", "start_date": "2010"}, True),
+            ({"type": "unknown", "start_date": "2010"}, False),
+        ):
+            with self.subTest(change):
+                a = [series, replace(preview, **change), before_both]
+                self.assertEqual(starts(a, [(1, 2)])[0], want)
+                self.assertFalse(starts(a, [(1, 2), (2, 3)])[0])
+        self.assertFalse(starts([replace(series, episodes=1), preview], [(1, 2)])[0])
+        self.assertTrue(starts([replace(series, episodes=0), preview], [(1, 2)])[0])
+        self.assertFalse(starts([replace(series, start_date="2015-01"), preview], [(1, 2)])[0])
 
 
 class Evidence(unittest.TestCase):
