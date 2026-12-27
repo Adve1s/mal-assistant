@@ -30,7 +30,7 @@
 	</p>
 
 	<h2>Children</h2>
-	<p>Tsugimi isn’t meant for children under 13, or under 16 in Europe.</p>
+	<p>Tsugimi isn’t meant for children under 13.</p>
 
 	<h2 id="contact">Contact and abuse</h2>
 	<p>
