@@ -136,7 +136,7 @@ All under `/api/v1`, JSON, usable by a future Android app.
 - The browser keeps the username, list, filters and "Not interested" choices for 30 days after the last refresh. "Clear saved list" deletes them at once.
 - Next to the button: "By continuing you agree to the privacy policy", with a link. What is kept, where and for how long is explained in the policy, not on the home page. Nothing is fetched before the button is pressed.
 - Cover images load from MAL's CDN, so MAL sees visitors' IP addresses. The privacy policy must say so.
-- The policy is `web/src/routes/privacy/+page.svelte`. Change it, and its date, together with anything here that it describes. It must protect visitors at least as well as MAL's own policy. It has the contact address, also for abuse, and the footer links to it. When data is used in a new way, raise the `version` in `storage.ts` too, so that everyone sees the consent text again: the policy promises to ask first.
+- The policy is `web/src/routes/privacy/+page.svelte`. Change it, and its date, together with anything here that it describes. It must protect visitors at least as well as MAL's own policy. Keep it minimal. It has the contact address, also for abuse, and the footer links to it.
 
 ### MAL requests
 
