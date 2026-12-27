@@ -43,7 +43,7 @@
 </svelte:head>
 
 <header class="top wrap">
-	<a class="wordmark" href={resolve(visitor.saved ? '/picks' : '/')}>Tsugimi</a>
+	<a class="wordmark" href={resolve('/')}>Tsugimi</a>
 </header>
 
 {@render children()}
